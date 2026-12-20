@@ -2,33 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import dynamic from 'next/dynamic';
+import { ToastContainer } from 'react-toastify';
+import Sidebar from '@/components/sidebar';
+import AuthStatus from '@/components/AuthStatus';
 import { ROUTES } from '@/constants/routes';
+import 'react-toastify/dist/ReactToastify.css';
 
 // Base path for the dashboard
 const DASHBOARD_PREFIX = '/dashboard';
-
-// Dynamically import components to avoid SSR issues with browser-only features
-// (e.g., LocalStorage, window objects, or heavy UI libraries)
-const Sidebar = dynamic(() => import('@/components/sidebar'), {
-  ssr: false,
-  loading: () => null, // Prevents layout shift while loading
-});
-
-const AuthStatus = dynamic(() => import('@/components/AuthStatus'), {
-  ssr: false,
-  loading: () => null,
-});
-
-const ToastContainer = dynamic(
-  () => import('react-toastify').then((m) => m.ToastContainer),
-  { ssr: false } // Toastify relies on window/document
-);
-
-const DebugInfo = dynamic(() => import('@/components/DebugInfo'), {
-  ssr: false,
-  loading: () => null,
-});
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -100,6 +81,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {shouldShowSidebar ? (
         // Layout: Sidebar + Main Content
         <div className='flex min-h-screen w-full'>
+          <a
+            href='#dashboard-main-content'
+            className='sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-white focus:shadow-lg'
+          >
+            Skip to main content
+          </a>
           <Sidebar
             onCollapseChange={(collapsed: boolean) =>
               setIsSidebarCollapsed(collapsed)
@@ -107,6 +94,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             basePath={DASHBOARD_PREFIX}
           />
           <main
+            id='dashboard-main-content'
             className={`flex-1 overflow-x-hidden p-4 transition-all duration-300 ${
               isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
             }`}

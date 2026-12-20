@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { Dancing_Script } from 'next/font/google';
 import { convertDate } from '@/utils/convertTime';
 import { getAllSum } from '@/utils/getTotalSum';
@@ -33,42 +35,37 @@ const columns = [
 ];
 
 export default function InvoicePage() {
+  const params = useParams<{ invoiceId?: string }>();
+  const invoiceId = Array.isArray(params?.invoiceId)
+    ? params.invoiceId[0]
+    : params?.invoiceId;
+
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!invoiceId) {
+      setError('No invoice ID found in URL');
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
     const fetchInvoice = async () => {
       try {
-        // Get invoice ID from URL path
-        const pathParts = window.location.pathname.split('/');
-        const invoiceId = pathParts[pathParts.length - 1];
-        
-        console.log('Fetching invoice with ID:', invoiceId);
-        
-        if (!invoiceId) {
-          setError('No invoice ID found in URL');
-          setLoading(false);
-          return;
-        }
-        
-        const baseUrl =
-          process.env.NEXT_PUBLIC_BASE_URL ||
-          (process.env.NODE_ENV === 'production'
-            ? 'https://mudasirtraders.com'
-            : 'http://localhost:3000');
+        const res = await fetch(
+          `/api/invoice/${encodeURIComponent(invoiceId)}`,
+          {
+            signal: controller.signal,
+            cache: 'no-store',
+          }
+        );
 
-        const url = `${baseUrl}/api/invoice/${invoiceId}`;
-        console.log('Fetching from URL:', url);
-        
-        const res = await fetch(url);
-        console.log('Response status:', res.status);
-        
         const result = await res.json();
-        console.log('Response data:', result);
 
-        if (!result.success) {
-          console.error('API returned unsuccessful:', result);
+        if (!res.ok || !result.success) {
           setError(result.error || 'Invoice not found');
           setLoading(false);
           return;
@@ -77,14 +74,15 @@ export default function InvoicePage() {
         setInvoice(result.data);
         setLoading(false);
       } catch (err) {
-        console.error('Error fetching invoice:', err);
-        setError('Failed to load invoice: ' + (err as Error).message);
+        if ((err as Error).name === 'AbortError') return;
+        setError('Failed to load invoice. Please try again later.');
         setLoading(false);
       }
     };
 
     fetchInvoice();
-  }, []);
+    return () => controller.abort();
+  }, [invoiceId]);
 
   if (loading) {
     return (
@@ -133,12 +131,12 @@ export default function InvoicePage() {
             >
               Go Back
             </button>
-            <a
-              href='/dashboard'
+            <Link
+              href='/'
               className='rounded-lg border-2 border-blue-500 px-6 py-3 font-semibold text-blue-600 transition-all hover:bg-blue-50'
             >
-              Go to Dashboard
-            </a>
+              Visit Mudasir Traders
+            </Link>
           </div>
 
           {/* Help Text */}

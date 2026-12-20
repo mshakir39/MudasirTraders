@@ -19,6 +19,7 @@ export const ROUTES = {
   WARRANTY_CHECK: '/dashboard/warranty-check',
   DEALER_BILLS: '/dashboard/dealer-bills',
   DEALERS: '/dashboard/dealers',
+  CHARGING_ANALYTICS: '/dashboard/charging-analytics',
   AI_ASSISTANT: '/dashboard/ai-assistant',
   PRICE_LIST: '/dashboard/priceList',
   SCRAP_STOCK: '/dashboard/scrapStock',
@@ -50,6 +51,7 @@ export const ROUTE_GROUPS = {
     ROUTES.CLAIMS,
     ROUTES.DEALER_BILLS,
     ROUTES.DEALERS,
+    ROUTES.CHARGING_ANALYTICS,
     ROUTES.AI_ASSISTANT,
     ROUTES.PRICE_LIST,
     ROUTES.SCRAP_STOCK,
@@ -69,6 +71,8 @@ export const ROUTE_GROUPS = {
     ROUTES.CLAIMS,
     ROUTES.DEALER_BILLS,
     ROUTES.DEALERS,
+    ROUTES.CHARGING_ANALYTICS,
+    ROUTES.AI_ASSISTANT,
     ROUTES.PRICE_LIST,
     ROUTES.SCRAP_STOCK,
     ROUTES.WARRANTY_CHECK,
@@ -130,7 +134,7 @@ export const NAVIGATION_ITEMS = [
   {
     href: ROUTES.SALES,
     label: 'Sales',
-    icon: 'FaFileInvoice',
+    icon: 'FaChartLine',
   },
   {
     href: ROUTES.CUSTOMERS,
@@ -158,9 +162,24 @@ export const NAVIGATION_ITEMS = [
     icon: 'FaHandshake',
   },
   {
+    href: ROUTES.DEALER_BILLS,
+    label: 'Dealer Bills',
+    icon: 'FaFileInvoiceDollar',
+  },
+  {
+    href: ROUTES.CHARGING_ANALYTICS,
+    label: 'Charging Analytics',
+    icon: 'FaBolt',
+  },
+  {
     href: ROUTES.MEETUPS,
     label: 'Meetups',
     icon: 'FaCalendarAlt',
+  },
+  {
+    href: ROUTES.AI_ASSISTANT,
+    label: 'AI Assistant',
+    icon: 'FaRobot',
   },
 ] as const;
 

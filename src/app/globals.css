@@ -1,5 +1,4 @@
 @import './css/table.css';
-@import 'leaflet/dist/leaflet.css';
 
 @tailwind base;
 @tailwind components;
@@ -31,6 +30,8 @@
 
 /* Sidebar base styles */
 #sidebar,
+#desktop-sidebar,
+#mobile-sidebar,
 div[id='sidebar'] {
   background: linear-gradient(135deg, #4287f5 0%, #021b3b 100%) !important;
 }

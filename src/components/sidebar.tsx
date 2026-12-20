@@ -1,11 +1,14 @@
 'use client';
 import Link from 'next/link';
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ROUTES, NAVIGATION_ITEMS } from '@/constants/routes';
 import {
   FaCarBattery,
   FaFileInvoice,
+  FaFileInvoiceDollar,
+  FaChartLine,
+  FaBolt,
   FaTags,
   FaShieldAlt,
   FaExchangeAlt,
@@ -66,6 +69,7 @@ const Sidebar = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [pendingReviewsCount, setPendingReviewsCount] = useState<number>(0);
+  const mobileSidebarRef = useRef<HTMLElement>(null);
 
   const handleMobileLinkClick = useCallback(() => {
     setIsMobileMenuOpen(false);
@@ -78,19 +82,24 @@ const Sidebar = ({
     TbCategoryPlus,
     FaCarBattery,
     FaFileInvoice,
+    FaFileInvoiceDollar,
+    FaChartLine,
+    FaBolt,
     FaUserFriends,
     FaStar,
     FaShieldAlt,
     FaExchangeAlt,
     FaHandshake,
     FaCalendarAlt,
+    FaRobot,
   } as const;
 
   const navigationItems = NAVIGATION_ITEMS.map((item) => {
     const IconComponent = iconMap[item.icon as keyof typeof iconMap];
-    const itemCleanHref = basePath && item.href.startsWith(basePath)
-      ? item.href.slice(basePath.length) || '/'
-      : item.href;
+    const itemCleanHref =
+      basePath && item.href.startsWith(basePath)
+        ? item.href.slice(basePath.length) || '/'
+        : item.href;
     const active =
       path === item.href ||
       path === `${item.href}/` ||
@@ -99,13 +108,6 @@ const Sidebar = ({
       (item.href === ROUTES.DASHBOARD && (cleanPath === '/' || cleanPath === ''));
     return { ...item, icon: IconComponent, active };
   });
-
-  const meetupsItem = {
-    href: ROUTES.MEETUPS,
-    label: 'Meetups',
-    icon: FaCalendarAlt,
-    active: cleanPath === '/meetups',
-  };
 
   const storeInitials = useMemo(() => {
     const getInitials = (name: string) => {
@@ -176,14 +178,14 @@ const Sidebar = ({
 
   useEffect(() => {
     const routesToPrefetch = [
-      '/',
-      '/category',
-      '/sales',
-      '/stock',
-      '/customers',
-      '/brands',
-      '/invoices',
-      '/warranty-check',
+      ROUTES.DASHBOARD,
+      ROUTES.CATEGORY,
+      ROUTES.SALES,
+      ROUTES.STOCK,
+      ROUTES.CUSTOMERS,
+      ROUTES.BRANDS,
+      ROUTES.INVOICES,
+      ROUTES.WARRANTY_CHECK,
     ];
 
     const prefetchAll = () => {
@@ -204,15 +206,25 @@ const Sidebar = ({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      const sidebar = document.getElementById('sidebar');
       const target = event.target as Node;
-      if (isMobileMenuOpen && sidebar && !sidebar.contains(target)) {
+      if (
+        isMobileMenuOpen &&
+        mobileSidebarRef.current &&
+        !mobileSidebarRef.current.contains(target)
+      ) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isMobileMenuOpen) {
         setIsMobileMenuOpen(false);
       }
     };
 
     if (isMobileMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -220,6 +232,7 @@ const Sidebar = ({
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'unset';
     };
   }, [isMobileMenuOpen]);
@@ -293,20 +306,22 @@ const Sidebar = ({
           {storeDetail?.storeName || 'Store'}
         </span>
         <button
+          type='button'
           onClick={() => setIsMobileMenuOpen(false)}
-          className='rounded-full p-2'
+          aria-label='Close navigation menu'
+          className='rounded-full p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white'
           style={{ background: 'rgba(255,255,255,0.1)' }}
         >
-          <HiX className='h-5 w-5' style={{ color: 'white' }} />
+          <HiX className='h-5 w-5' aria-hidden='true' style={{ color: 'white' }} />
         </button>
       </div>
 
       <div
-        className='flex flex-col p-4'
-        style={{ height: '100%', justifyContent: 'space-between' }}
+        className='flex min-h-0 flex-1 flex-col p-4'
+        style={{ justifyContent: 'space-between' }}
       >
         {/* Top section */}
-        <div className='flex flex-col'>
+        <div className='flex min-h-0 flex-1 flex-col'>
           {/* Store Name - Desktop Only */}
           <span
             className='mb-6 hidden text-center font-semibold md:block'
@@ -322,7 +337,10 @@ const Sidebar = ({
           </span>
 
           {/* Navigation Links */}
-          <div className='flex flex-col gap-1'>
+          <nav
+            aria-label='Dashboard navigation'
+            className='flex flex-1 flex-col gap-1 overflow-y-auto pr-1'
+          >
             {navigationItems.map((item: NavigationItem) => {
               const Icon = item.icon;
               const isReviewsItem = item.href === ROUTES.REVIEWS;
@@ -333,11 +351,15 @@ const Sidebar = ({
                 <Link
                   key={item.href || item.label}
                   href={item.href || '#'}
-                  className='sidebarItem relative flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200'
+                  onClick={handleMobileLinkClick}
+                  aria-current={item.active ? 'page' : undefined}
+                  title={isCollapsed ? item.label : undefined}
+                  className='sidebarItem relative flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
                   style={item.active ? ACTIVE_STYLE : INACTIVE_STYLE}
                 >
                   <Icon
                     className='h-6 w-6 flex-shrink-0'
+                    aria-hidden='true'
                     style={{ color: 'white' }}
                   />
                   <span
@@ -357,45 +379,22 @@ const Sidebar = ({
                   </span>
 
                   {hasPendingReviews && (
-                    <div className='absolute -right-1 -top-1 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-blue-500' />
+                    <span
+                      aria-label={`${pendingReviewsCount} pending reviews`}
+                      className='absolute -right-1 -top-1 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-blue-500'
+                    />
                   )}
                 </Link>
               );
             })}
-          </div>
+          </nav>
         </div>
 
         {/* Bottom section */}
-        <div className='flex flex-col gap-1'>
-          {/* Meetups */}
-          <Link
-            href={`${basePath || ''}${meetupsItem.href || '#'}`}
-            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200'
-            style={meetupsItem.active ? ACTIVE_STYLE : INACTIVE_STYLE}
-          >
-            <meetupsItem.icon
-              className='h-6 w-6 flex-shrink-0'
-              style={{ color: 'white' }}
-            />
-            <span
-              style={{
-                color: 'white',
-                fontWeight: meetupsItem.active ? 600 : 400,
-                maxWidth: isCollapsed ? '0px' : '200px',
-                opacity: isCollapsed ? 0 : 1,
-                overflow: 'hidden',
-                whiteSpace: 'nowrap',
-                marginLeft: isCollapsed ? '0px' : '12px',
-                transition:
-                  'max-width 300ms ease, opacity 250ms ease, margin-left 300ms ease',
-              }}
-            >
-              {meetupsItem.label}
-            </span>
-          </Link>
-
+        <div className='mt-2 flex flex-shrink-0 flex-col gap-1 border-t border-white/15 pt-2'>
           {/* Settings */}
           <button
+            type='button'
             onClick={() => {
               setIsModalOpen(true);
               setIsMobileMenuOpen(false);
@@ -405,11 +404,13 @@ const Sidebar = ({
                 ? 'Update Store Details'
                 : 'Configure Store Details'
             }
-            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200'
+            aria-label='Store settings'
+            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
             style={INACTIVE_STYLE}
           >
             <IoMdSettings
               className='h-6 w-6 flex-shrink-0'
+              aria-hidden='true'
               style={{ color: 'white' }}
             />
             <span
@@ -431,16 +432,23 @@ const Sidebar = ({
 
           {/* Logout */}
           <button
+            type='button'
             onClick={() => {
               Cookies.remove('userId');
               Cookies.remove('dashboard-unlocked');
+              void fetch('/api/dashboard-auth', {
+                method: 'DELETE',
+                keepalive: true,
+              }).catch(() => {});
               signOut({ callbackUrl: ROUTES.SIGNIN });
             }}
-            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200'
+            aria-label='Log out'
+            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
             style={INACTIVE_STYLE}
           >
             <IoLogOut
               className='h-6 w-6 flex-shrink-0'
+              aria-hidden='true'
               style={{ color: 'white' }}
             />
             <span
@@ -472,22 +480,35 @@ const Sidebar = ({
     <>
       {/* Mobile Menu Button */}
       <button
+        type='button'
         onClick={() => setIsMobileMenuOpen(true)}
-        className='fixed left-4 top-4 z-50 rounded-lg bg-sidebar-gradient p-2 shadow-lg md:hidden'
+        aria-label='Open navigation menu'
+        aria-expanded={isMobileMenuOpen}
+        aria-controls='mobile-sidebar'
+        className='fixed left-4 top-4 z-50 rounded-lg bg-sidebar-gradient p-2 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden'
       >
-        <RiMenuUnfoldLine className='h-6 w-6' style={{ color: 'white' }} />
+        <RiMenuUnfoldLine
+          className='h-6 w-6'
+          aria-hidden='true'
+          style={{ color: 'white' }}
+        />
       </button>
 
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
-        <div className='fixed inset-0 z-40 bg-black bg-opacity-50 md:hidden' />
+        <div
+          aria-hidden='true'
+          onClick={() => setIsMobileMenuOpen(false)}
+          className='fixed inset-0 z-40 bg-black bg-opacity-50 md:hidden'
+        />
       )}
 
       {/* Desktop Sidebar */}
-      <div
-        id='sidebar'
+      <aside
+        id='desktop-sidebar'
+        aria-label='Sidebar navigation'
         className={`
-          ${className}
+          ${className || ''}
           hidden h-svh bg-sidebar-gradient shadow-lg
           transition-all duration-300 ease-in-out md:fixed md:left-0 md:top-0 md:z-30 md:flex md:flex-col
           ${isCollapsed ? 'w-20' : 'w-64'}
@@ -496,38 +517,51 @@ const Sidebar = ({
       >
         {/* Desktop Toggle Button */}
         <button
+          type='button'
           onClick={() => {
             const newCollapsedState = !isCollapsed;
             setIsCollapsed(newCollapsedState);
             onCollapseChange?.(newCollapsedState);
           }}
-          className='absolute -right-3 top-9 z-50 hidden rounded-full bg-sidebar-gradient p-1.5 shadow-md hover:opacity-80 md:block'
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!isCollapsed}
+          className='absolute -right-3 top-9 z-50 hidden rounded-full bg-sidebar-gradient p-1.5 shadow-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:block'
         >
           {isCollapsed ? (
-            <RiMenuUnfoldLine className='h-4 w-4' style={{ color: 'white' }} />
+            <RiMenuUnfoldLine
+              className='h-4 w-4'
+              aria-hidden='true'
+              style={{ color: 'white' }}
+            />
           ) : (
-            <RiMenuFoldLine className='h-4 w-4' style={{ color: 'white' }} />
+            <RiMenuFoldLine
+              className='h-4 w-4'
+              aria-hidden='true'
+              style={{ color: 'white' }}
+            />
           )}
         </button>
 
         {sidebarContent}
-      </div>
+      </aside>
 
       {/* Mobile Sidebar */}
-      <div
-        id='sidebar'
+      <aside
+        id='mobile-sidebar'
+        ref={mobileSidebarRef}
+        aria-label='Mobile navigation'
+        aria-hidden={!isMobileMenuOpen}
         className={`
-          fixed left-0 top-0 z-50 h-full w-80 max-w-[85vw] bg-sidebar-gradient shadow-lg transition-transform duration-300 ease-in-out md:hidden
+          fixed left-0 top-0 z-50 flex h-full w-80 max-w-[85vw] flex-col bg-sidebar-gradient shadow-lg transition-transform duration-300 ease-in-out md:hidden
           ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
         {sidebarContent}
-      </div>
+      </aside>
 
       {/* Settings Modal */}
       {isModalOpen && (
         <Modal
-          parentClass='hidden'
           dialogPanelClass='!w-[95%] sm:!w-[90%] md:!w-[60%] lg:!w-[40%] max-w-md mx-auto'
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}

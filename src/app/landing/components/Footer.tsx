@@ -66,7 +66,10 @@ export default function Footer({ onBrandClick }: FooterProps) {
     'inline-flex rounded text-sm text-slate-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-950';
 
   return (
-    <footer className="relative isolate overflow-hidden bg-slate-950 text-white">
+    <footer
+      id="footer-section"
+      className="relative isolate overflow-hidden bg-slate-950 text-white"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-500/60 to-transparent"

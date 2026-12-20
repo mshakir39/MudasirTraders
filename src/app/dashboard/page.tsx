@@ -1,13 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import DashboardLayout from '@/layouts/dashboardLayout';
 import { FaEye, FaEyeSlash, FaLock } from 'react-icons/fa';
 import Button from '@/components/button';
-
-const DashboardLayout = dynamic(() => import('@/layouts/dashboardLayout'), {
-  ssr: false,
-});
 
 interface DashboardStats {
   totalProducts: number;

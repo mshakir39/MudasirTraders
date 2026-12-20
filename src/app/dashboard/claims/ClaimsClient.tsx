@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAtom } from 'jotai';
 import { categoriesAtom } from '@/store/sharedAtoms';
 import { ICategory } from '@/interfaces';
@@ -29,7 +29,9 @@ export default function ClaimsDashboard() {
   const [stockList, setStockList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const claimsAbortRef = useRef<AbortController | null>(null);
 
   // Modals
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -53,25 +55,49 @@ export default function ClaimsDashboard() {
   } | null>(null);
   const [isDeletingClaim, setIsDeletingClaim] = useState(false);
 
-  // Fetch Claims
+  // Debounce search input (300ms) to avoid hammering /api/claims on every keystroke
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Fetch Claims with AbortController to cancel stale in-flight requests
   const fetchClaims = useCallback(async () => {
+    if (claimsAbortRef.current) {
+      claimsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    claimsAbortRef.current = controller;
+
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (statusFilter !== 'ALL') params.append('status', statusFilter);
-      if (search.trim()) params.append('search', search.trim());
+      if (debouncedSearch) params.append('search', debouncedSearch);
 
-      const res = await fetch(`/api/claims?${params.toString()}`);
+      const res = await fetch(`/api/claims?${params.toString()}`, {
+        signal: controller.signal,
+      });
       const json = await res.json();
-      if (json.success) {
+      if (!controller.signal.aborted && json.success) {
         setClaims(json.data || []);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error('Failed to load claims: ' + err.message);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [statusFilter, search]);
+  }, [statusFilter, debouncedSearch]);
 
   // Fetch available stock for dropdowns
   const fetchStock = async () => {
@@ -92,6 +118,9 @@ export default function ClaimsDashboard() {
 
   useEffect(() => {
     fetchClaims();
+    return () => {
+      claimsAbortRef.current?.abort();
+    };
   }, [fetchClaims]);
 
   // Status changer trigger (opens custom confirmation modal instead of browser alert/confirm)

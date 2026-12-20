@@ -23,7 +23,7 @@ const nextConfig = {
         hostname: 'maps.gstatic.com',
       },
     ],
-    // formats: ['image/webp', 'image/avif'], // Temporarily disabled
+    formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
   },
 
@@ -41,30 +41,8 @@ const nextConfig = {
       },
     });
 
-    if (!dev && !isServer) {
-      // Production optimizations for client-side only
-      config.optimization = {
-        ...config.optimization,
-        splitChunks: {
-          chunks: 'all',
-          cacheGroups: {
-            vendor: {
-              test: /[\\/]node_modules[\\/]/,
-              name: 'vendors',
-              chunks: 'all',
-              priority: 10,
-            },
-            common: {
-              name: 'common',
-              minChunks: 2,
-              chunks: 'all',
-              priority: 5,
-              reuseExistingChunk: true,
-            },
-          },
-        },
-      };
-    }
+    // Let Next.js default per-route code splitting keep dashboard libraries
+    // (recharts, jspdf, html2canvas, tanstack, flatpickr) off the public landing page.
 
     // React 19: Development server optimizations
     if (dev) {
@@ -104,9 +82,8 @@ const nextConfig = {
   experimental: {
     caseSensitiveRoutes: false,
     optimizePackageImports: [
-      'react',
-      'react-dom',
       'react-icons',
+      'lucide-react',
       'date-fns',
       'lodash',
       '@headlessui/react',
@@ -173,16 +150,20 @@ const nextConfig = {
           { key: 'Cache-Control', value: 'no-store' },
         ],
       },
-      // Cache static assets
-      {
-        source: '/_next/static/(.*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
+      // Cache static assets in production only (immutable in dev breaks Turbopack HMR chunks)
+      ...(process.env.NODE_ENV === 'production'
+        ? [
+            {
+              source: '/_next/static/(.*)',
+              headers: [
+                {
+                  key: 'Cache-Control',
+                  value: 'public, max-age=31536000, immutable',
+                },
+              ],
+            },
+          ]
+        : []),
       // Cache images
       {
         source: '/images/(.*)',

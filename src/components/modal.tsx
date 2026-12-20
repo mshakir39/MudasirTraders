@@ -1,5 +1,13 @@
+'use client';
+
 import React, { FunctionComponent, ReactNode } from 'react';
-import { Dialog } from '@headlessui/react';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle,
+} from '@headlessui/react';
+import { HiX } from 'react-icons/hi';
 
 interface ModalProps {
   isOpen: boolean;
@@ -23,7 +31,6 @@ const sizeClasses = {
 
 const Modal: FunctionComponent<ModalProps> = ({
   isOpen,
-  onOpen,
   onClose,
   children,
   title = 'Modal Title' as ReactNode,
@@ -34,52 +41,69 @@ const Modal: FunctionComponent<ModalProps> = ({
   dynamicHeight = false,
   fullScreenOnMobile = false,
 }) => {
-  const defaultPanelClass = `w-full ${sizeClasses[size]} ${fullScreenOnMobile ? 'h-full sm:h-auto sm:rounded-lg' : 'rounded-lg'} shadow-2xl bg-white`;
-  const heightClass = dynamicHeight ? '' : 'max-h-[90vh]';
-  const containerClass = fullScreenOnMobile 
-    ? 'fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-2 sm:p-4'
+  const defaultPanelClass = `flex flex-col overflow-hidden w-full ${sizeClasses[size]} ${
+    fullScreenOnMobile ? 'h-full sm:h-auto sm:rounded-lg' : 'rounded-lg'
+  } shadow-2xl bg-white transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0`;
+  const heightClass = dynamicHeight ? 'max-h-[95vh]' : 'max-h-[90vh]';
+  const containerClass = fullScreenOnMobile
+    ? 'fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4'
     : 'fixed inset-0 flex items-center justify-center p-2 sm:p-4';
+
+  const canClose = Boolean(onClose) && !preventBackdropClose;
 
   return (
     <Dialog
       open={isOpen}
-      onClose={preventBackdropClose ? () => {} : onClose || (() => {})}
+      onClose={canClose && onClose ? onClose : () => {}}
       className='relative z-50'
     >
-      {/* The backdrop, rendered as a fixed sibling to the panel container */}
-      <div className='fixed inset-0 bg-black/50' aria-hidden='true' />
+      {/* Backdrop */}
+      <DialogBackdrop
+        transition
+        className='fixed inset-0 bg-black/50 transition duration-200 ease-out data-[closed]:opacity-0'
+      />
 
       {/* Full-screen container to center the panel */}
       <div className={containerClass}>
-        {/* The actual dialog panel */}
-        <Dialog.Panel
-          className={`${defaultPanelClass} ${dialogPanelClass || ''} ${heightClass} ${fullScreenOnMobile ? 'flex flex-col h-full sm:h-auto' : ''}`}
+        <DialogPanel
+          transition
+          className={`${defaultPanelClass} ${dialogPanelClass || ''} ${heightClass}`}
         >
           {/* Header */}
           {title && (
             <div
-              className={`${fullScreenOnMobile ? 'sticky top-0 z-10' : ''} border-b border-gray-200 bg-gradient-to-r from-blue-900 via-blue-700 to-blue-600 px-3 py-4 shadow-lg backdrop-blur-sm sm:px-4 sm:py-6 md:px-6 md:py-8`}
+              className='flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-gradient-to-r from-blue-900 via-blue-700 to-blue-600 px-3 py-4 shadow-lg sm:px-4 sm:py-5 md:px-6'
               style={{
                 background:
                   'linear-gradient(to right, rgb(30, 58, 138), rgb(29, 78, 216), rgb(37, 99, 235))',
               }}
             >
-              <Dialog.Title
-                className='text-sm font-bold leading-5 text-white drop-shadow-lg sm:text-base sm:leading-6 md:text-xl md:leading-6'
-                style={{ color: 'white !important' }}
+              <DialogTitle
+                className='text-sm font-bold leading-5 text-white drop-shadow-sm sm:text-base sm:leading-6 md:text-xl md:leading-6'
+                style={{ color: '#ffffff' }}
               >
                 {title}
-              </Dialog.Title>
+              </DialogTitle>
+              {canClose && onClose && (
+                <button
+                  type='button'
+                  onClick={onClose}
+                  aria-label='Close modal'
+                  className='rounded-full p-1.5 text-white/90 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white'
+                >
+                  <HiX className='h-5 w-5' aria-hidden='true' />
+                </button>
+              )}
             </div>
           )}
 
           {/* Content */}
           <div
-            className={`${parentClass || 'px-3 py-2 sm:px-4 sm:py-3 md:px-6'} ${fullScreenOnMobile ? 'flex-1 overflow-y-auto' : ''} ${dynamicHeight ? 'overflow-y-auto' : 'overflow-y-auto'}`}
+            className={`${parentClass || 'px-3 py-2 sm:px-4 sm:py-3 md:px-6'} min-h-0 flex-1 overflow-y-auto`}
           >
             {children}
           </div>
-        </Dialog.Panel>
+        </DialogPanel>
       </div>
     </Dialog>
   );

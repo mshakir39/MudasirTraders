@@ -3,6 +3,9 @@ User-agent: *
 Allow: /
 Disallow: /dashboard/
 Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
+Disallow: /auth/
 Disallow: /_next/
 Disallow: /admin/
 Disallow: /.well-known/
@@ -12,27 +15,43 @@ User-agent: GPTBot
 Allow: /
 Disallow: /dashboard/
 Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /dashboard/
+Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /dashboard/
 Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /dashboard/
 Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /dashboard/
+Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 User-agent: Googlebot
 Allow: /
 Disallow: /dashboard/
 Disallow: /api/
+Disallow: /invoice/
+Disallow: /signin
 
 # Sitemaps and LLM documentation
 Sitemap: https://mudasirtraders.com/sitemap.xml

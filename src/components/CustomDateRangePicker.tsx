@@ -6,6 +6,7 @@ import { IoIosArrowUp, IoIosArrowDown } from 'react-icons/io';
 import { RiFilter2Fill } from 'react-icons/ri';
 import Flatpickr from 'react-flatpickr';
 import 'flatpickr/dist/themes/light.css';
+import '@/styles/flatpickr-override.css';
 
 interface DateRange {
   start: Date;
