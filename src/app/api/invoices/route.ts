@@ -19,6 +19,7 @@ import {
   InvoiceWarrantyFilter,
   queryInvoicesPaginated,
 } from '@/server/invoices/invoiceQueryService';
+import { UnauthorizedError } from '@/lib/auth';
 
 const VALID_WARRANTY_FILTERS = new Set<InvoiceWarrantyFilter>([
   'all',
@@ -115,12 +116,18 @@ export async function GET(req: any) {
       return Response.json(result);
     }
   } catch (err: any) {
+    const status =
+      err instanceof UnauthorizedError
+        ? 401
+        : err instanceof InvoiceQueryLimitError
+          ? 422
+          : 500;
     return Response.json(
       {
         error: err.message,
         ...(err instanceof InvoiceQueryLimitError ? { code: err.code } : {}),
       },
-      { status: err instanceof InvoiceQueryLimitError ? 422 : 500 }
+      { status }
     );
   }
 }
