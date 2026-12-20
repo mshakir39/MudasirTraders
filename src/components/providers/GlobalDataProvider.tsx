@@ -10,11 +10,9 @@ import {
   categoriesAtom,
   stockAtom,
   brandsAtom,
-  invoicesAtom,
   fetchCategoriesAtom,
   fetchStockAtom,
   fetchBrandsAtom,
-  fetchInvoicesAtom,
 } from '@/store/sharedAtoms';
 
 interface GlobalDataProviderProps {
@@ -31,9 +29,6 @@ const CATALOG_ROUTES = [
   '/dashboard/customers',
 ];
 
-// Routes that actually need the full invoices list preloaded
-const INVOICES_ROUTES = ['/dashboard/invoices'];
-
 export const GlobalDataProvider: React.FC<GlobalDataProviderProps> = ({
   children,
 }) => {
@@ -41,21 +36,15 @@ export const GlobalDataProvider: React.FC<GlobalDataProviderProps> = ({
   const categories = useAtomValue(categoriesAtom);
   const stock = useAtomValue(stockAtom);
   const brands = useAtomValue(brandsAtom);
-  const invoices = useAtomValue(invoicesAtom);
 
   const fetchCategories = useSetAtom(fetchCategoriesAtom);
   const fetchStock = useSetAtom(fetchStockAtom);
   const fetchBrands = useSetAtom(fetchBrandsAtom);
-  const fetchInvoices = useSetAtom(fetchInvoicesAtom);
 
   const fetchedCatalogRef = useRef(false);
-  const fetchedInvoicesRef = useRef(false);
 
   useEffect(() => {
     const needsCatalog = CATALOG_ROUTES.some((route) =>
-      pathname.startsWith(route)
-    );
-    const needsInvoices = INVOICES_ROUTES.some((route) =>
       pathname.startsWith(route)
     );
 
@@ -68,11 +57,6 @@ export const GlobalDataProvider: React.FC<GlobalDataProviderProps> = ({
       if (brands.length === 0) tasks.push(fetchBrands());
     }
 
-    if (needsInvoices && !fetchedInvoicesRef.current) {
-      fetchedInvoicesRef.current = true;
-      if (invoices.length === 0) tasks.push(fetchInvoices());
-    }
-
     if (tasks.length > 0) {
       void Promise.allSettled(tasks);
     }
@@ -81,11 +65,9 @@ export const GlobalDataProvider: React.FC<GlobalDataProviderProps> = ({
     categories.length,
     stock.length,
     brands.length,
-    invoices.length,
     fetchCategories,
     fetchStock,
     fetchBrands,
-    fetchInvoices,
   ]);
 
   return <>{children}</>;

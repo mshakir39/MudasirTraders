@@ -1,9 +1,10 @@
 // src/features/invoice-management/ui/InvoiceManagement.tsx
-// Main invoice management component - <120 lines
+// Main invoice management component with server-side pagination, search & warranty filter
 
 'use client';
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { SortingState } from '@tanstack/react-table';
 import { toast } from 'react-toastify';
 import {
   Invoice,
@@ -28,89 +29,95 @@ import InvoiceCreateModal from './components/InvoiceCreateModal';
 import {
   categoriesAtom,
   stockAtom,
-  invoicesAtom,
-  fetchInvoicesAtom,
   fetchStockAtom,
-  setInvoicesAtom,
   setStockAtom,
   showCreateInvoiceModalAtom,
-  startNewInvoiceCreationAtom,
 } from '@/store/sharedAtoms';
+import { downloadCsv, formatCsvDate } from '@/utils/csvExport';
+import { getInvoiceWarrantySummary } from '../shared/warrantyRemainingUtils';
+import Button from '@/components/button';
+import { FaDownload } from 'react-icons/fa';
 
 interface InvoiceManagementProps {
   initialInvoices: Invoice[];
-  // Categories and stock now fetched via Jotai atoms
   onCreateInvoice?: () => void;
   className?: string;
 }
 
+function hydrateInvoiceDates(raw: any): Invoice {
+  return {
+    ...raw,
+    id: raw.id || raw._id || '',
+    products: Array.isArray(raw.products)
+      ? raw.products
+      : Array.isArray(raw.productDetail)
+        ? raw.productDetail
+        : [],
+    paymentMethod: Array.isArray(raw.paymentMethod)
+      ? raw.paymentMethod
+      : raw.paymentMethod
+        ? [raw.paymentMethod]
+        : [],
+    createdDate: new Date(raw.createdDate || raw.createdAt || Date.now()),
+    dueDate: raw.dueDate ? new Date(raw.dueDate) : undefined,
+    updatedAt: raw.updatedAt ? new Date(raw.updatedAt) : undefined,
+    voidedAt: raw.voidedAt ? new Date(raw.voidedAt) : undefined,
+    batteriesRate: raw.batteriesRate || 0,
+    batteriesCountAndWeight: raw.batteriesCountAndWeight || '',
+  };
+}
+
 export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
   initialInvoices,
-  onCreateInvoice,
   className = '',
 }) => {
-  // Use Jotai atoms for categories, stock, and invoices (pre-loaded by GlobalDataProvider)
   const [categories] = useAtom(categoriesAtom);
   const [stock] = useAtom(stockAtom);
-  const [globalInvoices] = useAtom(invoicesAtom);
-  const fetchInvoices = useSetAtom(fetchInvoicesAtom);
   const fetchStock = useSetAtom(fetchStockAtom);
-  const setGlobalInvoices = useSetAtom(setInvoicesAtom);
   const updateGlobalStock = useSetAtom(setStockAtom);
   const [showCreateModal] = useAtom(showCreateInvoiceModalAtom);
 
-  // Show loading state if data is not yet available
-  const isDataReady =
-    categories &&
-    stock &&
-    globalInvoices &&
-    Array.isArray(categories) &&
-    Array.isArray(stock) &&
-    Array.isArray(globalInvoices) &&
-    categories.length >= 0 &&
-    stock.length >= 0 &&
-    globalInvoices.length >= 0;
-
-  if (!isDataReady) {
-    return (
-      <div className='flex h-64 items-center justify-center'>
-        <div className='text-center'>
-          <div className='mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600'></div>
-          <p className='text-gray-600'>Loading invoice data...</p>
-        </div>
-      </div>
-    );
-  }
-  // Transform initial invoices to include battery fields with defaults
-  const transformedInitialInvoices = (initialInvoices || []).map(
-    (invoice: any) => ({
-      ...invoice,
-      batteriesRate: invoice.batteriesRate || 0,
-      batteriesCountAndWeight: invoice.batteriesCountAndWeight || '',
-    })
-  );
-
   // Initialize accordion data and customers for EditInvoiceModal
-  const {
-    accordionData,
-    setAccordionData,
-    resetAccordionData,
-    ...accordionMethods
-  } = useAccordionData(categories, stock);
+  const { accordionData } = useAccordionData(categories || [], stock || []);
   const { customers } = useCustomers();
 
-  const [invoices, setInvoices] = useState<Invoice[]>(
-    globalInvoices.length > 0 ? globalInvoices : transformedInitialInvoices
+  const [invoices, setInvoices] = useState<Invoice[]>(() =>
+    (initialInvoices || []).map(hydrateInvoiceDates)
   );
-  const [loading, setLoading] = useState(false);
+  const [isTableLoading, setIsTableLoading] = useState<boolean>(true);
+  const [isMutating, setIsMutating] = useState<boolean>(false);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
 
-  // Sync local invoices with global state when it changes
-  useEffect(() => {
-    console.log("globalInvoices",globalInvoices)
-    if (globalInvoices.length > 0) {
-      setInvoices(globalInvoices);
-    }
-  }, [globalInvoices]);
+  // Server pagination, search & sort state
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [totalEntries, setTotalEntries] = useState<number>(
+    initialInvoices?.length || 0
+  );
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [pendingPartialTotal, setPendingPartialTotal] = useState<number>(0);
+
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [refreshTick, setRefreshTick] = useState<number>(0);
+
+  // Filter state
+  const [filter, setFilter] = useState<InvoiceFilter>({
+    customer: '',
+    status: 'all',
+    paymentStatus: 'all',
+    paymentMethod: '',
+    warrantyStatus: 'all',
+    dateRange: undefined,
+  });
+
+  // Dropdown options fetched once via lightweight distinct query
+  const [customerOptions, setCustomerOptions] = useState<string[]>([]);
+  const [paymentMethodOptions, setPaymentMethodOptions] = useState<string[]>(
+    []
+  );
+
   const [modalState, setModalState] = useState<InvoiceModalState>({
     isOpen: false,
     type: 'create',
@@ -121,74 +128,153 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
     invoiceNo: '',
   });
 
-  // Create brand options from categories
-  const brandOptions = useMemo(() => {
+  // Debounce search input by 300ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Fetch filter dropdown metadata (distinct customers & payment methods)
+  const fetchFilterMeta = useCallback(async () => {
     try {
-      if (
-        !categories ||
-        !Array.isArray(categories) ||
-        categories.length === 0
-      ) {
-        return [];
+      const response = await fetch('/api/invoices?meta=true');
+      if (!response.ok) return;
+      const result = await response.json();
+      if (result.success) {
+        if (Array.isArray(result.customers)) {
+          setCustomerOptions(result.customers);
+        }
+        if (Array.isArray(result.paymentMethods)) {
+          setPaymentMethodOptions(result.paymentMethods);
+        }
       }
-      return categories
-        .map((category) => ({
-          label: category?.brandName || '',
-          value: category?.brandName || '',
-        }))
-        .filter((option) => option.label); // Filter out empty brand names
     } catch (error) {
-      return [];
+      console.error('Failed to fetch invoice filter metadata:', error);
     }
-  }, [categories]);
+  }, []);
 
-  // Initialize with default filter
-  const [filter, setFilter] = useState<InvoiceFilter>({
-    customer: '',
-    status: 'all', // Changed from 'active' to 'all'
-    paymentStatus: 'all',
-    dateRange: undefined, // Temporarily remove date filter
-  });
+  useEffect(() => {
+    // The callback updates metadata only after its network response resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchFilterMeta();
+  }, [fetchFilterMeta]);
 
-  // Get customer options
-  const customerOptions = useMemo(() => {
-    return InvoiceApi.getCustomerOptions(invoices);
-  }, [invoices]);
+  const buildFilterQueryParams = useCallback(
+    (overrides?: { page?: number; limit?: number; export?: boolean }) => {
+      const params = new URLSearchParams();
+      if (overrides?.export) {
+        params.set('export', 'true');
+      } else {
+        params.set('page', String(overrides?.page ?? page));
+        params.set('limit', String(overrides?.limit ?? pageSize));
+      }
 
-  // Get payment method options
-  const paymentMethodOptions = useMemo(() => {
-    return InvoiceApi.getPaymentMethodOptions(invoices);
-  }, [invoices]);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (filter.customer) params.set('customer', filter.customer);
+      if (filter.status && filter.status !== 'all') {
+        params.set('status', filter.status);
+      }
+      if (filter.paymentStatus && filter.paymentStatus !== 'all') {
+        params.set('paymentStatus', filter.paymentStatus);
+      }
+      if (filter.paymentMethod && filter.paymentMethod !== 'all') {
+        params.set('paymentMethod', filter.paymentMethod);
+      }
+      if (filter.warrantyStatus && filter.warrantyStatus !== 'all') {
+        params.set('warrantyStatus', filter.warrantyStatus);
+      }
 
-  // Filter invoices based on current filter
-  const filteredInvoices = useMemo(() => {
-    const filtered = InvoiceApi.filterInvoices(invoices, filter);
-    return filtered;
-  }, [invoices, filter]);
+      if (sorting.length > 0) {
+        params.set('sortBy', sorting[0].id);
+        params.set('sortDir', sorting[0].desc ? 'desc' : 'asc');
+      }
 
-  // Calculate sum of pending and partial payment amounts
-  const pendingPartialTotal = useMemo(() => {
-    if (
-      filter.paymentStatus !== 'pending' &&
-      filter.paymentStatus !== 'partial'
-    ) {
-      return 0;
-    }
-    return filteredInvoices.reduce((sum, invoice) => {
-      const total = invoice.totalAmount || 0;
-      const received = invoice.receivedAmount || 0;
-      const batteryRate = invoice.batteriesRate || 0;
-      const additionalPayments = (invoice.additionalPayment || []).reduce(
-        (s: number, payment: any) => s + (payment.amount || 0),
-        0
-      );
-      const totalReceived = received + batteryRate + additionalPayments;
-      const actualRemaining = Math.max(0, total - totalReceived);
-      return sum + actualRemaining;
-    }, 0);
-  }, [filteredInvoices, filter.paymentStatus]);
+      return params;
+    },
+    [page, pageSize, debouncedSearch, filter, sorting]
+  );
 
-  // Handle opening modal
+  // Fetch paginated invoices whenever query parameters change
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const loadPage = async () => {
+      setIsTableLoading(true);
+      try {
+        const params = buildFilterQueryParams();
+        const response = await fetch(`/api/invoices?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (response.status === 422) {
+          toast.error('Too many invoices to process. Add filters and retry.');
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('Failed to fetch invoices');
+        }
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+
+        if (result.success && Array.isArray(result.data)) {
+          setInvoices(result.data.map(hydrateInvoiceDates));
+          if (result.pagination) {
+            setTotalEntries(result.pagination.total ?? result.data.length);
+            setTotalPages(result.pagination.totalPages ?? 1);
+            if (result.pagination.page && result.pagination.page !== page) {
+              setPage(result.pagination.page);
+            }
+          }
+          setPendingPartialTotal(result.pendingPartialTotal ?? 0);
+        }
+      } catch (error: any) {
+        if (error?.name === 'AbortError') return;
+        console.error('Error fetching paginated invoices:', error);
+        toast.error('Failed to load invoices');
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsTableLoading(false);
+        }
+      }
+    };
+
+    void loadPage();
+
+    return () => {
+      controller.abort();
+    };
+  }, [buildFilterQueryParams, page, refreshTick]);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  // Reset to page 1 when filters, search, or sorting change
+  const handleFilterChange = useCallback((nextFilter: InvoiceFilter) => {
+    setFilter(nextFilter);
+    setPage(1);
+  }, []);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchInput(value);
+    setPage(1);
+  }, []);
+
+  const handleSortingChange = useCallback((nextSorting: SortingState) => {
+    setSorting(nextSorting);
+    setPage(1);
+  }, []);
+
+  const handlePageSizeChange = useCallback((newSize: number) => {
+    setPageSize(newSize);
+    setPage(1);
+  }, []);
+
   const handleOpenModal = useCallback(
     (type: InvoiceModalType, data?: Invoice) => {
       setModalState({
@@ -200,7 +286,6 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
     []
   );
 
-  // Handle closing modal
   const handleCloseModal = useCallback(() => {
     setModalState({
       isOpen: false,
@@ -212,33 +297,29 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
   const handleCreateInvoice = useCallback(
     async (invoiceData: Partial<Invoice>) => {
       try {
-        setLoading(true);
+        setIsMutating(true);
 
-        // Validate invoice data
         const validation = InvoiceApi.validateInvoice(invoiceData);
         if (!validation.isValid) {
           validation.errors.forEach((error) => toast.error(error));
           return;
         }
 
-        // Show warnings if any
         if (validation.warnings && validation.warnings.length > 0) {
           validation.warnings.forEach((warning) => toast.warning(warning));
         }
 
-        // Generate invoice number if not provided
         const lastInvoiceNo =
           invoices.length > 0 ? invoices[0].invoiceNo : undefined;
         const invoiceNo =
           invoiceData.invoiceNo ||
           InvoiceApi.generateInvoiceNumber(lastInvoiceNo);
 
-        // Calculate due date if not provided
         const dueDate =
           invoiceData.dueDate || InvoiceApi.calculateDueDate(new Date());
 
         const newInvoice: Invoice = {
-          id: '', // Will be set by database
+          id: '',
           invoiceNo,
           customerName: invoiceData.customerName!,
           customerAddress: invoiceData.customerAddress,
@@ -263,7 +344,6 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
           status: 'active',
           useCustomDate: invoiceData.useCustomDate,
           customDate: invoiceData.customDate,
-          // Include battery fields from InvoiceFormData
           batteriesRate: invoiceData.batteriesRate || 0,
           batteriesCountAndWeight: invoiceData.batteriesCountAndWeight || '',
           createdDate:
@@ -274,28 +354,13 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
           notes: invoiceData.notes,
         };
 
-        // Call API to create invoice using entity pattern
-        const createdInvoice = await InvoiceApi.create(newInvoice);
+        await InvoiceApi.create(newInvoice);
 
-        console.log('🔍 Debug - Created Invoice:', createdInvoice);
-        console.log('🔍 Debug - Current invoices length:', invoices.length);
-
-        // Add to local state (optimistic update)
-        setInvoices((prev) => {
-          const updated = [createdInvoice, ...prev];
-          console.log('🔍 Debug - Updated invoices length:', updated.length);
-          return updated;
-        });
-
-        // Refresh global invoice state
-        console.log('🔄 Fetching invoices from server...');
-        await fetchInvoices();
-        console.log('✅ Fetch invoices completed');
-
-        // Also refresh stock state in case invoice contained stock items
+        setPage(1);
+        triggerRefresh();
+        void fetchFilterMeta();
         await fetchStock();
 
-        // Alternative: Force stock update as backup
         try {
           const stockResponse = await fetch('/api/stock');
           const stockResult = await stockResponse.json();
@@ -303,68 +368,54 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
             updateGlobalStock(stockResult.data);
           }
         } catch (error) {
-          console.error('❌ Force stock update failed:', error);
+          console.error('Stock refresh failed:', error);
         }
 
         toast.success('Invoice created successfully');
         handleCloseModal();
       } catch (error: any) {
         console.error('Error creating invoice:', error);
-        const errorMessage = error?.message || 'Failed to create invoice';
-        toast.error(errorMessage);
+        toast.error(error?.message || 'Failed to create invoice');
       } finally {
-        setLoading(false);
+        setIsMutating(false);
       }
     },
-    [invoices, handleCloseModal, fetchInvoices, fetchStock, updateGlobalStock]
+    [
+      invoices,
+      handleCloseModal,
+      triggerRefresh,
+      fetchFilterMeta,
+      fetchStock,
+      updateGlobalStock,
+    ]
   );
 
   // Handle invoice update
   const handleUpdateInvoice = useCallback(
     async (invoiceData: Partial<Invoice>) => {
       try {
-        setLoading(true);
+        setIsMutating(true);
 
-        // Validate invoice data
         const validation = InvoiceApi.validateInvoice(invoiceData);
         if (!validation.isValid) {
           validation.errors.forEach((error) => toast.error(error));
           return;
         }
 
-        // TODO: Call API to update invoice
-        // const result = await updateInvoice(invoiceData.id!, invoiceData);
-
-        // For now, update local state
-        setInvoices((prev) =>
-          prev.map((invoice) =>
-            invoice.id === invoiceData.id
-              ? {
-                  ...invoice,
-                  ...invoiceData,
-                  updatedAt: new Date(),
-                }
-              : invoice
-          )
-        );
-
-        // Refresh global invoice state
-        await fetchInvoices();
-
-        // Also refresh stock state in case invoice contained stock items
+        triggerRefresh();
+        void fetchFilterMeta();
         await fetchStock();
 
         toast.success('Invoice updated successfully');
         handleCloseModal();
       } catch (error: any) {
         console.error('Error updating invoice:', error);
-        const errorMessage = error?.message || 'Failed to update invoice';
-        toast.error(errorMessage);
+        toast.error(error?.message || 'Failed to update invoice');
       } finally {
-        setLoading(false);
+        setIsMutating(false);
       }
     },
-    [handleCloseModal, fetchInvoices, fetchStock]
+    [handleCloseModal, triggerRefresh, fetchFilterMeta, fetchStock]
   );
 
   // Handle invoice deletion
@@ -373,22 +424,19 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
       const invoice = invoices.find((inv) => inv.id === invoiceId);
       if (!invoice) return;
 
-      // Show delete confirmation modal
       setDeleteModal({
         isOpen: true,
-        invoiceId: invoiceId,
+        invoiceId,
         invoiceNo: invoice.invoiceNo,
       });
     },
     [invoices]
   );
 
-  // Handle delete confirmation
   const handleDeleteConfirm = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsMutating(true);
 
-      // Call the comprehensive delete API
       const response = await fetch('/api/invoice', {
         method: 'DELETE',
         headers: {
@@ -400,15 +448,7 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
       const result = await response.json();
 
       if (response.ok) {
-        // Remove from local state
-        setInvoices((prev) =>
-          prev.filter((inv) => inv.id !== deleteModal.invoiceId)
-        );
-
-        // Refresh global invoice state
-        await fetchInvoices();
-
-        // Also refresh stock state in case invoice contained stock items
+        triggerRefresh();
         await fetchStock();
 
         toast.success(`Invoice ${deleteModal.invoiceNo} deleted successfully`);
@@ -418,14 +458,12 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
       }
     } catch (error: any) {
       console.error('Error deleting invoice:', error);
-      const errorMessage = error?.message || 'Failed to delete invoice';
-      toast.error(errorMessage);
+      toast.error(error?.message || 'Failed to delete invoice');
     } finally {
-      setLoading(false);
+      setIsMutating(false);
     }
-  }, [deleteModal.invoiceId, deleteModal.invoiceNo, fetchInvoices, fetchStock]);
+  }, [deleteModal.invoiceId, deleteModal.invoiceNo, triggerRefresh, fetchStock]);
 
-  // Handle delete cancellation
   const handleDeleteCancel = useCallback(() => {
     setDeleteModal({ isOpen: false, invoiceId: '', invoiceNo: '' });
   }, []);
@@ -434,9 +472,8 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
   const handleAddPayment = useCallback(
     async (invoiceId: string, paymentAmount: number, paymentMethod: string) => {
       try {
-        setLoading(true);
+        setIsMutating(true);
 
-        // Call API to add payment
         const response = await fetch('/api/invoice', {
           method: 'PATCH',
           headers: {
@@ -456,131 +493,202 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
           return;
         }
 
-        // Update local state with the response data
-        setInvoices((prev) =>
-          prev.map((invoice) => {
-            if (invoice.id === invoiceId) {
-              const newReceivedAmount =
-                result.receivedAmount ||
-                (invoice.receivedAmount || 0) + paymentAmount;
-              const batteryRate = invoice.batteriesRate || 0;
-              const additionalPayments = (
-                result.additionalPayment ||
-                invoice.additionalPayment ||
-                []
-              ).reduce(
-                (sum: number, payment: any) => sum + (payment.amount || 0),
-                0
-              );
-              const newRemainingAmount =
-                result.remainingAmount !== undefined
-                  ? result.remainingAmount
-                  : Math.max(
-                      0,
-                      (invoice.totalAmount || 0) -
-                        newReceivedAmount -
-                        batteryRate -
-                        additionalPayments
-                    );
-
-              return {
-                ...invoice,
-                receivedAmount: newReceivedAmount,
-                remainingAmount: newRemainingAmount,
-                paymentStatus:
-                  result.paymentStatus ||
-                  (newRemainingAmount <= 0
-                    ? 'paid'
-                    : newReceivedAmount > 0
-                      ? 'partial'
-                      : 'pending'),
-                updatedAt: new Date(),
-                // Update additionalPayment array if returned from API
-                additionalPayment:
-                  result.additionalPayment || invoice.additionalPayment,
-              };
-            }
-            return invoice;
-          })
-        );
-
-        // Refresh global invoice state
-        await fetchInvoices();
-
-        // Also refresh stock state in case invoice contained stock items
+        triggerRefresh();
         await fetchStock();
 
         toast.success('Payment added successfully');
-        handleCloseModal(); // Close modal after successful payment
+        handleCloseModal();
       } catch (error: any) {
         console.error('Error adding payment:', error);
-        const errorMessage = error?.message || 'Failed to add payment';
-        toast.error(errorMessage);
+        toast.error(error?.message || 'Failed to add payment');
       } finally {
-        setLoading(false);
+        setIsMutating(false);
       }
     },
-    [handleCloseModal, fetchInvoices, fetchStock]
+    [handleCloseModal, triggerRefresh, fetchStock]
   );
 
   // Listen for consolidation refresh events
   useEffect(() => {
-    const handleConsolidationRefresh = async (event: Event) => {
-      const customEvent = event as CustomEvent;
-      console.log(
-        '🔄 Received consolidation refresh event:',
-        customEvent.detail
-      );
-
+    const handleConsolidationRefresh = async () => {
+      triggerRefresh();
+      void fetchFilterMeta();
       try {
-        // Refresh invoices and stock (same as normal invoice creation)
-        await fetchInvoices();
-        console.log('✅ Invoices refreshed after consolidation');
-
-        console.log('🔄 Refreshing stock after consolidation...');
         await fetchStock();
-        console.log('✅ Stock refreshed after consolidation');
       } catch (error) {
-        console.warn('⚠️ Failed to refresh after consolidation:', error);
+        console.warn('Failed to refresh stock after consolidation:', error);
       }
     };
 
-    // Add event listener
     window.addEventListener(
       'consolidation-refresh',
       handleConsolidationRefresh
     );
-
-    // Cleanup event listener
     return () => {
       window.removeEventListener(
         'consolidation-refresh',
         handleConsolidationRefresh
       );
     };
-  }, [fetchInvoices, fetchStock]);
+  }, [triggerRefresh, fetchFilterMeta, fetchStock]);
 
-  // Refresh invoices data
+  const handlePreviewReplacement = useCallback(
+    async (replacementInvoiceId: string) => {
+      const localMatch = invoices.find((inv) => inv.id === replacementInvoiceId);
+      if (localMatch) {
+        handleOpenModal('preview', localMatch);
+        return;
+      }
 
-  if (loading && invoices.length === 0) {
-    return (
-      <div className='flex h-64 items-center justify-center'>
-        <div className='h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600'></div>
-      </div>
-    );
-  }
+      try {
+        const res = await fetch(
+          `/api/invoices?id=${encodeURIComponent(replacementInvoiceId)}`
+        );
+        const result = await res.json();
+        if (result.success && result.data) {
+          handleOpenModal('preview', hydrateInvoiceDates(result.data));
+        } else {
+          toast.error('Replacement invoice not found');
+        }
+      } catch {
+        toast.error('Failed to load replacement invoice');
+      }
+    },
+    [invoices, handleOpenModal]
+  );
+
+  const serverPagination = useMemo(
+    () => ({
+      page,
+      pageSize,
+      total: totalEntries,
+      totalPages,
+      onPageChange: setPage,
+      onPageSizeChange: handlePageSizeChange,
+      isLoading: isTableLoading,
+    }),
+    [page, pageSize, totalEntries, totalPages, handlePageSizeChange, isTableLoading]
+  );
+
+  const serverSorting = useMemo(
+    () => ({
+      sorting,
+      onSortingChange: handleSortingChange,
+    }),
+    [sorting, handleSortingChange]
+  );
+
+  const handleExportInvoices = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const params = buildFilterQueryParams({ export: true });
+      const response = await fetch(`/api/invoices?${params.toString()}`);
+      if (response.status === 422) {
+        toast.error('Too many invoices to export. Add filters and retry.');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error('Failed to fetch invoices for export');
+      }
+      const result = await response.json();
+      const rows: Invoice[] =
+        result.success && Array.isArray(result.data)
+          ? result.data.map(hydrateInvoiceDates)
+          : [];
+
+      if (rows.length === 0) {
+        toast.info('No matching invoices to export');
+        return;
+      }
+
+      const now = new Date();
+      downloadCsv(`invoices-export-${formatCsvDate(now)}`, rows, [
+        { header: 'Invoice No', accessor: (inv) => inv.invoiceNo },
+        { header: 'Date', accessor: (inv) => formatCsvDate(inv.createdDate) },
+        { header: 'Customer', accessor: (inv) => inv.customerName },
+        { header: 'Phone', accessor: (inv) => inv.customerContactNumber },
+        { header: 'Invoice Status', accessor: (inv) => inv.status },
+        {
+          header: 'Products',
+          accessor: (inv) =>
+            (inv.products || [])
+              .map(
+                (p) =>
+                  `${p.brandName || ''} ${p.series || ''} x ${p.quantity}`.trim()
+              )
+              .join(' | '),
+        },
+        {
+          header: 'Warranty Codes',
+          accessor: (inv) =>
+            (inv.products || [])
+              .map((p) => p.warrentyCode)
+              .filter(Boolean)
+              .join(' | '),
+        },
+        {
+          header: 'Warranty Remaining',
+          accessor: (inv) => getInvoiceWarrantySummary(inv, now).primaryLabel,
+        },
+        {
+          header: 'Warranty Details',
+          accessor: (inv) =>
+            getInvoiceWarrantySummary(inv, now).secondaryLabel || '',
+        },
+        { header: 'Total Amount', accessor: (inv) => inv.totalAmount || 0 },
+        {
+          header: 'Received Amount',
+          accessor: (inv) => {
+            const additional = (inv.additionalPayment || []).reduce(
+              (sum, p) => sum + Number(p.amount || 0),
+              0
+            );
+            return (inv.receivedAmount || 0) + additional;
+          },
+        },
+        { header: 'Old Battery', accessor: (inv) => inv.batteriesRate || 0 },
+        {
+          header: 'Remaining Due',
+          accessor: (inv) => {
+            const additional = (inv.additionalPayment || []).reduce(
+              (sum, p) => sum + Number(p.amount || 0),
+              0
+            );
+            const covered =
+              (inv.receivedAmount || 0) +
+              additional +
+              (inv.batteriesRate || 0);
+            return Math.max(0, (inv.totalAmount || 0) - covered);
+          },
+        },
+        { header: 'Payment Status', accessor: (inv) => inv.paymentStatus },
+        {
+          header: 'Payment Method',
+          accessor: (inv) => (inv.paymentMethod || []).join(', '),
+        },
+        { header: 'Notes', accessor: (inv) => inv.notes || '' },
+      ]);
+
+      toast.success(`Exported ${rows.length} invoices to CSV`);
+    } catch (error) {
+      console.error('Error exporting invoices:', error);
+      toast.error('Failed to export invoices');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [buildFilterQueryParams]);
 
   return (
     <div className={`space-y-6 ${className}`}>
       <InvoiceFilters
         filter={filter}
-        onFilterChange={setFilter}
+        onFilterChange={handleFilterChange}
         customerOptions={customerOptions}
         paymentMethodOptions={paymentMethodOptions}
       />
 
       <InvoiceDataGrid
-        invoices={filteredInvoices}
+        invoices={invoices}
         onCreateInvoice={() => handleOpenModal('create')}
         onPreview={(invoice) => handleOpenModal('preview', invoice)}
         onEditInvoice={(invoice) => handleOpenModal('edit', invoice)}
@@ -588,17 +696,20 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
         onDeleteInvoice={handleDeleteInvoice}
         onRowClick={(invoice) => handleOpenModal('preview', invoice)}
         pendingPartialTotal={pendingPartialTotal}
-        onPreviewReplacement={(replacementInvoiceId) => {
-          // Find the replacement invoice by ID and open preview modal
-          const replacementInvoice = invoices.find(
-            (inv) => inv.id === replacementInvoiceId
-          );
-          if (replacementInvoice) {
-            handleOpenModal('preview', replacementInvoice);
-          } else {
-            toast.error('Replacement invoice not found');
-          }
-        }}
+        searchValue={searchInput}
+        onSearchChange={handleSearchChange}
+        serverPagination={serverPagination}
+        serverSorting={serverSorting}
+        onPreviewReplacement={handlePreviewReplacement}
+        extraToolbarActions={
+          <Button
+            variant='outline'
+            text={isExporting ? 'Exporting...' : 'Export CSV'}
+            icon={<FaDownload className='h-3.5 w-3.5' />}
+            onClick={handleExportInvoices}
+            disabled={isExporting}
+          />
+        }
       />
 
       <InvoiceModals
@@ -610,19 +721,15 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
         categories={categories}
         customers={customers}
         stock={stock}
-        isLoading={loading}
+        isLoading={isMutating}
         accordionData={accordionData}
       />
 
-      {/* New state-aware create modal */}
       <InvoiceCreateModal
         isOpen={showCreateModal}
-        onClose={() => {
-          // This will trigger the save and close functionality in the modal itself
-          // The modal's handleSaveAndClose will handle saving state and closing
-        }}
+        onClose={() => {}}
         onSubmit={handleCreateInvoice}
-        isLoading={loading}
+        isLoading={isMutating}
         categories={categories}
         customers={customers}
         stock={stock}
@@ -635,7 +742,7 @@ export const InvoiceManagement: React.FC<InvoiceManagementProps> = ({
         onClose={handleDeleteCancel}
         onConfirm={handleDeleteConfirm}
         invoiceNo={deleteModal.invoiceNo}
-        isLoading={loading}
+        isLoading={isMutating}
       />
     </div>
   );

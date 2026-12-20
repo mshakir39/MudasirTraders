@@ -4,6 +4,7 @@
 'use client';
 
 import React from 'react';
+import { SortingState } from '@tanstack/react-table';
 import { Invoice } from '@/entities/invoice';
 import { InvoiceDataTable } from './InvoiceDataTable';
 
@@ -18,6 +19,22 @@ interface InvoiceDataGridProps {
   onRowClick?: (invoice: Invoice) => void;
   className?: string;
   pendingPartialTotal?: number;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  serverPagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+    isLoading?: boolean;
+  };
+  serverSorting?: {
+    sorting: SortingState;
+    onSortingChange: (sorting: SortingState) => void;
+  };
+  extraToolbarActions?: React.ReactNode;
 }
 
 export const InvoiceDataGrid: React.FC<InvoiceDataGridProps> = ({
@@ -31,10 +48,15 @@ export const InvoiceDataGrid: React.FC<InvoiceDataGridProps> = ({
   onRowClick,
   className = '',
   pendingPartialTotal = 0,
+  searchValue,
+  onSearchChange,
+  serverPagination,
+  serverSorting,
+  extraToolbarActions,
 }) => {
   return (
     <div className={className}>
-      {/* Invoice Data Table with built-in virtualization */}
+      {/* Invoice Data Table with server-side pagination & sorting */}
       <InvoiceDataTable
         invoices={invoices}
         onCreateInvoice={onCreateInvoice}
@@ -45,6 +67,11 @@ export const InvoiceDataGrid: React.FC<InvoiceDataGridProps> = ({
         onPreviewReplacement={onPreviewReplacement}
         onRowClick={onRowClick}
         pendingPartialTotal={pendingPartialTotal}
+        searchValue={searchValue}
+        onSearchChange={onSearchChange}
+        serverPagination={serverPagination}
+        serverSorting={serverSorting}
+        extraToolbarActions={extraToolbarActions}
       />
     </div>
   );

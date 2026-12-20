@@ -90,6 +90,7 @@ export interface InvoiceFilter {
   customer?: string;
   status?: string;
   paymentStatus?: string;
+  warrantyStatus?: 'all' | 'active' | 'expiring_soon' | 'expired' | 'none';
   dateRange?: {
     start: Date;
     end: Date;

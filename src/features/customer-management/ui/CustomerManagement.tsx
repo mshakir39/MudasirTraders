@@ -15,6 +15,10 @@ import { CustomerTable } from '@/features/customer-management/shared/ui/componen
 import { CustomerModal } from '@/features/customer-management/shared/ui/components/CustomerModal';
 import CustomerDeleteModal from '@/components/customer/CustomerDeleteModal';
 import { CustomerTabFilter } from '@/lib/customersQuery';
+import Button from '@/components/button';
+import { downloadCsv, formatCsvDate } from '@/utils/csvExport';
+import { FaDownload } from 'react-icons/fa';
+import { toast } from 'react-toastify';
 
 interface CustomerManagementProps {
   initialCustomers?: Customer[];
@@ -40,6 +44,7 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
   const [activeTab, setActiveTab] = useState<CustomerTabFilter>('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchInput), 300);
@@ -119,6 +124,59 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
     [selectedCustomer, updateCustomer, createCustomer]
   );
 
+  const handleExportCustomers = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const response = await fetch('/api/customers?all=true');
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error('Failed to load all customers');
+      }
+      let list: Customer[] = result.data;
+
+      if (activeTab === 'regular') {
+        list = list.filter((c) => c.customerType !== 'WalkIn Customer');
+      } else if (activeTab === 'walkin') {
+        list = list.filter((c) => c.customerType === 'WalkIn Customer');
+      }
+
+      const query = debouncedSearch.trim().toLowerCase();
+      if (query) {
+        list = list.filter(
+          (c) =>
+            (c.customerName || '').toLowerCase().includes(query) ||
+            (c.phoneNumber || '').toLowerCase().includes(query) ||
+            (c.address || '').toLowerCase().includes(query) ||
+            (c.email || '').toLowerCase().includes(query)
+        );
+      }
+
+      if (list.length === 0) {
+        toast.info('No matching customers to export');
+        return;
+      }
+
+      downloadCsv(`customers-export-${formatCsvDate(new Date())}`, list, [
+        { header: 'Customer Name', accessor: (c) => c.customerName || '' },
+        {
+          header: 'Customer Type',
+          accessor: (c) => c.customerType || 'Regular Customer',
+        },
+        { header: 'Phone Number', accessor: (c) => c.phoneNumber || '' },
+        { header: 'Address', accessor: (c) => c.address || '' },
+        { header: 'Email', accessor: (c) => c.email || '' },
+        { header: 'Created Date', accessor: (c) => formatCsvDate(c.createdAt) },
+      ]);
+
+      toast.success(`Exported ${list.length} customers to CSV`);
+    } catch (error) {
+      console.error('Error exporting customers:', error);
+      toast.error('Failed to export customers');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [activeTab, debouncedSearch]);
+
   return (
     <div className={`p-0 py-6 md:p-6 ${className}`}>
       <div className='mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
@@ -171,6 +229,15 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
         onNearBottom={hasMore ? loadMore : undefined}
         searchValue={searchInput}
         onSearchChange={setSearchInput}
+        extraToolbarActions={
+          <Button
+            variant='outline'
+            text={isExporting ? 'Exporting...' : 'Export CSV'}
+            icon={<FaDownload className='h-3.5 w-3.5' />}
+            onClick={handleExportCustomers}
+            disabled={isExporting}
+          />
+        }
         className='mt-4'
       />
 

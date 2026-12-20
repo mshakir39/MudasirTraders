@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { unstable_noStore } from 'next/cache';
 import { toast } from 'react-toastify';
+import { downloadCsv, formatCsvDate } from '@/utils/csvExport';
 import {
   Sale,
   DateRange,
@@ -182,43 +183,20 @@ export const SalesManagement: React.FC<SalesManagementProps> = ({
       });
 
       const headers = Object.keys(salesData[0] || {});
-      const csvContent = [
-        headers.join(','),
-        ...salesData.map((row: any) =>
-          headers
-            .map((header) => {
-              const value = row[header as keyof typeof row];
-              if (value === null || value === undefined) return '';
-              if (typeof value === 'number') return value.toString();
-              if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-              if (typeof value === 'object') return JSON.stringify(value);
-
-              const stringValue = value.toString();
-              if (
-                stringValue.includes(',') ||
-                stringValue.includes('"') ||
-                stringValue.includes('\n')
-              ) {
-                return `"${stringValue.replace(/"/g, '""')}"`;
-              }
-              return stringValue;
-            })
-            .join(',')
-        ),
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute(
-        'download',
-        `all-sales-export-${new Date().toISOString().split('T')[0]}.csv`
+      downloadCsv(
+        `all-sales-export-${formatCsvDate(new Date())}`,
+        salesData,
+        headers.map((header) => ({
+          header,
+          accessor: (row: Record<string, any>) => {
+            const value = row[header];
+            if (value === null || value === undefined) return '';
+            if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+            if (typeof value === 'object') return JSON.stringify(value);
+            return value;
+          },
+        }))
       );
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
 
       toast.success(`Exported ${allSales.length} sales records`);
     } catch (error) {

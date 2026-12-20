@@ -13,6 +13,20 @@ import {
   getInvoiceTransferChain,
   generateInvoiceNumber,
 } from '@/actions/invoiceActions';
+import {
+  getInvoiceFilterMetadata,
+  InvoiceQueryLimitError,
+  InvoiceWarrantyFilter,
+  queryInvoicesPaginated,
+} from '@/server/invoices/invoiceQueryService';
+
+const VALID_WARRANTY_FILTERS = new Set<InvoiceWarrantyFilter>([
+  'all',
+  'active',
+  'expiring_soon',
+  'expired',
+  'none',
+]);
 
 export async function GET(req: any) {
   try {
@@ -25,8 +39,26 @@ export async function GET(req: any) {
     const limit = searchParams.get('limit');
     const pendingOnly = searchParams.get('pendingOnly');
     const transferChain = searchParams.get('transferChain');
+    const meta = searchParams.get('meta');
+    const exportParam = searchParams.get('export');
+    const search = searchParams.get('search') || undefined;
+    const customer = searchParams.get('customer') || undefined;
+    const status = searchParams.get('status') || undefined;
+    const paymentStatus = searchParams.get('paymentStatus') || undefined;
+    const paymentMethod = searchParams.get('paymentMethod') || undefined;
+    const rawWarrantyStatus = searchParams.get('warrantyStatus') || 'all';
+    const warrantyStatus: InvoiceWarrantyFilter = VALID_WARRANTY_FILTERS.has(
+      rawWarrantyStatus as InvoiceWarrantyFilter
+    )
+      ? (rawWarrantyStatus as InvoiceWarrantyFilter)
+      : 'all';
+    const sortBy = searchParams.get('sortBy') || undefined;
+    const sortDir = searchParams.get('sortDir') === 'asc' ? 'asc' : 'desc';
 
-    if (id) {
+    if (meta === 'true') {
+      const result = await getInvoiceFilterMetadata();
+      return Response.json(result);
+    } else if (id) {
       // Get single invoice by ID
       const result = await getInvoiceById(id);
       return Response.json(result);
@@ -48,19 +80,48 @@ export async function GET(req: any) {
       const end = new Date(endDate);
       const result = await getInvoicesByDateRange(start, end);
       return Response.json(result);
-    } else if (page || limit) {
-      // Get paginated invoices
-      const pageNum = page ? parseInt(page) : 1;
-      const limitNum = limit ? parseInt(limit) : 50;
-      const result = await getInvoicesPaginated(pageNum, limitNum);
+    } else if (
+      exportParam === 'true' ||
+      page ||
+      limit ||
+      search ||
+      customer ||
+      status ||
+      paymentStatus ||
+      paymentMethod ||
+      rawWarrantyStatus !== 'all' ||
+      sortBy
+    ) {
+      // Server-side filtered, sorted, paginated (or full filtered export) query
+      const pageNum = page ? parseInt(page, 10) : 1;
+      const limitNum = limit ? parseInt(limit, 10) : 10;
+      const result = await queryInvoicesPaginated({
+        page: Number.isNaN(pageNum) ? 1 : pageNum,
+        limit: Number.isNaN(limitNum) ? 10 : limitNum,
+        search,
+        customer,
+        status,
+        paymentStatus,
+        paymentMethod,
+        warrantyStatus,
+        sortBy,
+        sortDir,
+        exportAll: exportParam === 'true',
+      });
       return Response.json(result);
     } else {
-      // Get all invoices
+      // Get all invoices (legacy callers)
       const result = await getInvoices();
       return Response.json(result);
     }
   } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 500 });
+    return Response.json(
+      {
+        error: err.message,
+        ...(err instanceof InvoiceQueryLimitError ? { code: err.code } : {}),
+      },
+      { status: err instanceof InvoiceQueryLimitError ? 422 : 500 }
+    );
   }
 }
 

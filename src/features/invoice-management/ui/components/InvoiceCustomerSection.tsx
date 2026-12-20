@@ -3,12 +3,10 @@
 
 'use client';
 
-import React, { useEffect } from 'react';
-import { useAtom } from 'jotai';
+import React from 'react';
 import { InvoiceFormData } from '@/entities/invoice';
 import Dropdown from '@/components/dropdown';
 import CustomerNameAutocomplete from '@/components/CustomerNameAutocomplete';
-import { invoicesAtom } from '@/store/sharedAtoms';
 
 interface InvoiceCustomerSectionProps {
   invoiceData: InvoiceFormData;
@@ -21,9 +19,6 @@ export const InvoiceCustomerSection: React.FC<InvoiceCustomerSectionProps> = ({
   setInvoiceData,
   customers,
 }) => {
-  // Get invoices from Jotai store instead of fetching from API
-  const [allInvoices] = useAtom(invoicesAtom);
-
   // Handle customer name change for walk-in customers (from old code)
   const handleCustomerNameChange = (e: {
     target: { name: string; value: string; customerInfo?: any };

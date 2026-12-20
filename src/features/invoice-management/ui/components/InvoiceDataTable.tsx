@@ -4,7 +4,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { ColumnDef } from '@tanstack/react-table';
+import { ColumnDef, SortingState } from '@tanstack/react-table';
 import { Invoice } from '@/entities/invoice';
 import { InvoiceGridActions } from './grid/InvoiceGridActions';
 import InvoiceStatusBadge from './InvoiceStatusBadge';
@@ -35,6 +35,22 @@ interface InvoiceDataTableProps {
   onRowClick?: (invoice: Invoice) => void;
   className?: string;
   pendingPartialTotal?: number;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  serverPagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+    isLoading?: boolean;
+  };
+  serverSorting?: {
+    sorting: SortingState;
+    onSortingChange: (sorting: SortingState) => void;
+  };
+  extraToolbarActions?: React.ReactNode;
 }
 
 export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
@@ -48,6 +64,11 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
   onRowClick,
   className = '',
   pendingPartialTotal = 0,
+  searchValue,
+  onSearchChange,
+  serverPagination,
+  serverSorting,
+  extraToolbarActions,
 }) => {
   // Memoize warranty summaries per invoice list so sorting, searching, and cell rendering stay fast
   const warrantySummaryMap = useMemo(() => {
@@ -409,10 +430,16 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
         data={invoices}
         columns={columns}
         enableSearch={true}
-        searchPlaceholder='Search invoices...'
+        searchPlaceholder='Search invoice #, customer, phone, brand, warranty code...'
+        searchValue={searchValue}
+        onSearchChange={onSearchChange}
         enablePagination={true}
-        pageSize={10}
-        extraGlobalSearchText={extraGlobalSearchText}
+        pageSize={serverPagination?.pageSize ?? 10}
+        serverPagination={serverPagination}
+        serverSorting={serverSorting}
+        extraGlobalSearchText={
+          serverPagination ? undefined : extraGlobalSearchText
+        }
         emptyMessage='No invoices found. Try adjusting your search or filters.'
         showButton={!!onCreateInvoice}
         buttonTitle='Create Invoice'
@@ -422,6 +449,7 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
             ? `Total: Rs ${pendingPartialTotal.toLocaleString()}`
             : undefined
         }
+        extraToolbarActions={extraToolbarActions}
         onRowClick={onRowClick}
       />
     </div>

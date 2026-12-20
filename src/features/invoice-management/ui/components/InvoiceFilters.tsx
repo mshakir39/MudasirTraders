@@ -30,7 +30,7 @@ export const InvoiceFilters: React.FC<InvoiceFiltersProps> = ({
 
   return (
     <div className={`${className}`}>
-      <div className='grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4'>
         {/* Customer Filter */}
         <div>
           <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
@@ -87,6 +87,26 @@ export const InvoiceFilters: React.FC<InvoiceFiltersProps> = ({
                 {method}
               </option>
             ))}
+          </select>
+        </div>
+
+        {/* Warranty Status Filter */}
+        <div>
+          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+            Warranty Status
+          </label>
+          <select
+            value={filter.warrantyStatus || 'all'}
+            onChange={(e) =>
+              handleFilterChange('warrantyStatus', e.target.value)
+            }
+            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
+          >
+            <option value='all'>All Warranties</option>
+            <option value='active'>Active</option>
+            <option value='expiring_soon'>Expiring Soon (≤ 30d)</option>
+            <option value='expired'>Expired</option>
+            <option value='none'>No Warranty</option>
           </select>
         </div>
       </div>

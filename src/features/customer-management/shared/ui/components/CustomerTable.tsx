@@ -22,6 +22,7 @@ interface CustomerTableProps {
   onNearBottom?: () => void;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
+  extraToolbarActions?: React.ReactNode;
 }
 
 export const CustomerTable: React.FC<CustomerTableProps> = ({
@@ -35,17 +36,22 @@ export const CustomerTable: React.FC<CustomerTableProps> = ({
   onNearBottom,
   searchValue,
   onSearchChange,
+  extraToolbarActions,
 }) => {
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const onNearBottomRef = React.useRef(onNearBottom);
-  onNearBottomRef.current = onNearBottom;
+  const hasNearBottom = Boolean(onNearBottom);
+
+  useEffect(() => {
+    onNearBottomRef.current = onNearBottom;
+  }, [onNearBottom]);
 
   const handleScrollContainerRef = useCallback((el: HTMLDivElement | null) => {
     setScrollRoot(el);
   }, []);
 
   useEffect(() => {
-    if (!scrollRoot || !onNearBottom) return;
+    if (!scrollRoot || !hasNearBottom) return;
 
     const sentinel = scrollRoot.querySelector('[data-sales-load-sentinel]');
     if (!sentinel) return;
@@ -61,7 +67,7 @@ export const CustomerTable: React.FC<CustomerTableProps> = ({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [scrollRoot, !!onNearBottom]);
+  }, [scrollRoot, hasNearBottom]);
 
   const columns: ColumnDef<Customer>[] = React.useMemo(
     () => [
@@ -167,6 +173,7 @@ export const CustomerTable: React.FC<CustomerTableProps> = ({
         showButton={!!onAddCustomer}
         buttonTitle='Add Customer'
         buttonOnClick={onAddCustomer}
+        extraToolbarActions={extraToolbarActions}
         emptyMessage='No customers found.'
         enableRowVirtualization={false}
         compactLayout

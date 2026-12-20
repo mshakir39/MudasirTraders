@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useState, useOptimistic } from 'react';
 import { toast } from 'react-toastify';
 import dynamic from 'next/dynamic';
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { FaDownload, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { useAtom, useSetAtom } from 'jotai';
 import Button from '@/components/button';
+import { downloadCsv, formatCsvDate } from '@/utils/csvExport';
 
 import { revalidatePathAction } from '@/actions/revalidatePathCustom';
 import {
@@ -420,12 +421,52 @@ const StockLayout: React.FC<StockLayoutProps> = ({
     onHistory: handleViewHistory,
   });
 
+  const handleExportStock = useCallback(() => {
+    const allRows = (optimisticStock || stock).flatMap((brandDoc) =>
+      (brandDoc.seriesStock || []).map((item: StockBatteryData) => ({
+        brandName: brandDoc.brandName || '',
+        series: item.series || '',
+        inStock: Number(item.inStock) || 0,
+        productCost: Number(item.productCost) || 0,
+        totalValue:
+          (Number(item.inStock) || 0) * (Number(item.productCost) || 0),
+        soldCount: Number(item.soldCount) || 0,
+        updatedDate: item.updatedDate || '',
+      }))
+    );
+
+    if (allRows.length === 0) {
+      toast.info('No stock data available to export');
+      return;
+    }
+
+    downloadCsv(`stock-export-${formatCsvDate(new Date())}`, allRows, [
+      { header: 'Brand', accessor: (r) => r.brandName },
+      { header: 'Series', accessor: (r) => r.series },
+      { header: 'In Stock', accessor: (r) => r.inStock },
+      { header: 'Unit Cost', accessor: (r) => r.productCost },
+      { header: 'Total Value', accessor: (r) => Math.round(r.totalValue) },
+      { header: 'Sold Count', accessor: (r) => r.soldCount },
+      { header: 'Updated Date', accessor: (r) => formatCsvDate(r.updatedDate) },
+    ]);
+
+    toast.success(`Exported ${allRows.length} stock entries to CSV`);
+  }, [optimisticStock, stock]);
+
   return (
     <div className='min-h-screen p-0 py-6 md:p-6'>
       {/* Header */}
-      <div className='mb-6 flex items-center justify-between'>
+      <div className='mb-6 flex flex-wrap items-center justify-between gap-2'>
         <h1 className='text-2xl font-bold text-secondary-900'>Stock</h1>
-        <Button variant='fill' text='Add Stock' onClick={openAddModal} />
+        <div className='flex items-center gap-2'>
+          <Button
+            variant='outline'
+            text='Export CSV'
+            icon={<FaDownload className='h-3.5 w-3.5' />}
+            onClick={handleExportStock}
+          />
+          <Button variant='fill' text='Add Stock' onClick={openAddModal} />
+        </div>
       </div>
 
       {/* Tabs */}

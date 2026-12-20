@@ -53,6 +53,23 @@ interface TableProps<TData> {
   /** When set with onSearchChange, search is controlled (e.g. server-side). */
   searchValue?: string;
   onSearchChange?: (value: string) => void;
+  /** Optional server-side pagination state (1-based `page`). */
+  serverPagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+    isLoading?: boolean;
+  };
+  /** Optional server-side sorting state. */
+  serverSorting?: {
+    sorting: SortingState;
+    onSortingChange: (sorting: SortingState) => void;
+  };
+  /** Extra action controls rendered in the top-right toolbar (e.g. Export CSV). */
+  extraToolbarActions?: React.ReactNode;
 }
 
 export const Table = <TData extends Record<string, any>>({
@@ -90,11 +107,33 @@ export const Table = <TData extends Record<string, any>>({
   stickyHeader = false,
   searchValue,
   onSearchChange,
+  serverPagination,
+  serverSorting,
+  extraToolbarActions,
 }: TableProps<TData>) => {
   const sectionGap = compactLayout ? 'mt-2' : 'mt-6';
   const scrollableBody = Boolean(bodyScrollHeight || bodyMaxHeight);
   const serverSearch = typeof onSearchChange === 'function';
-  const [sorting, setSorting] = React.useState<SortingState>([]);
+  const isServerPaginated = Boolean(serverPagination);
+  const isServerSorted = Boolean(serverSorting);
+  const [internalSorting, setInternalSorting] = React.useState<SortingState>(
+    []
+  );
+  const sorting = isServerSorted ? serverSorting!.sorting : internalSorting;
+  const handleSortingChange = React.useCallback(
+    (updater: SortingState | ((prev: SortingState) => SortingState)) => {
+      if (isServerSorted) {
+        const next =
+          typeof updater === 'function'
+            ? updater(serverSorting!.sorting)
+            : updater;
+        serverSorting!.onSortingChange(next);
+      } else {
+        setInternalSorting(updater);
+      }
+    },
+    [isServerSorted, serverSorting]
+  );
   const [globalFilter, setGlobalFilter] = React.useState('');
   const searchFieldValue = serverSearch ? (searchValue ?? '') : globalFilter;
   const tableFilter = serverSearch ? '' : globalFilter;
@@ -170,7 +209,9 @@ export const Table = <TData extends Record<string, any>>({
         return true;
       }
     },
-    onSortingChange: setSorting,
+    manualSorting: isServerSorted,
+    manualPagination: isServerPaginated,
+    onSortingChange: handleSortingChange,
     onGlobalFilterChange: setGlobalFilter,
     state: {
       sorting,
@@ -179,20 +220,61 @@ export const Table = <TData extends Record<string, any>>({
     },
   });
 
-  const sortedRows = table.getSortedRowModel().rows;
-  const totalPages = Math.ceil(sortedRows.length / pageSize);
+  const sortedRows = isServerSorted
+    ? table.getRowModel().rows
+    : table.getSortedRowModel().rows;
+  const activePage = isServerPaginated
+    ? Math.max(0, serverPagination!.page - 1)
+    : currentPage;
+  const activePageSize = isServerPaginated
+    ? serverPagination!.pageSize
+    : pageSize;
+  const totalItems = isServerPaginated
+    ? serverPagination!.total
+    : sortedRows.length;
+  const totalPages = isServerPaginated
+    ? Math.max(1, serverPagination!.totalPages)
+    : Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const paginatedRows = React.useMemo(() => {
+    if (isServerPaginated) return sortedRows;
     const start = currentPage * pageSize;
     const end = start + pageSize;
     return sortedRows.slice(start, end);
-  }, [sortedRows, currentPage, pageSize]);
+  }, [isServerPaginated, sortedRows, currentPage, pageSize]);
 
   const handlePreviousPage = () => {
-    setCurrentPage((prev) => Math.max(0, prev - 1));
+    if (isServerPaginated) {
+      serverPagination!.onPageChange(Math.max(1, serverPagination!.page - 1));
+    } else {
+      setCurrentPage((prev) => Math.max(0, prev - 1));
+    }
   };
 
   const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+    if (isServerPaginated) {
+      serverPagination!.onPageChange(
+        Math.min(totalPages, serverPagination!.page + 1)
+      );
+    } else {
+      setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+    }
+  };
+
+  const handleGoToPage = (zeroBasedPage: number) => {
+    if (isServerPaginated) {
+      serverPagination!.onPageChange(zeroBasedPage + 1);
+    } else {
+      setCurrentPage(zeroBasedPage);
+    }
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    if (isServerPaginated) {
+      serverPagination!.onPageSizeChange(newSize);
+    } else {
+      setPageSize(newSize);
+      setCurrentPage(0);
+    }
   };
 
   React.useEffect(() => {
@@ -289,7 +371,10 @@ export const Table = <TData extends Record<string, any>>({
   return (
     <div className={`flex w-full flex-col ${tableParentClassName}`}>
       {/* Header with Search and Button */}
-      {(enableSearch || showButton || stockCost !== undefined) && (
+      {(enableSearch ||
+        showButton ||
+        extraToolbarActions ||
+        stockCost !== undefined) && (
         <div
           className={`${sectionGap} flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4`}
         >
@@ -340,6 +425,7 @@ export const Table = <TData extends Record<string, any>>({
                 {buttonExtraContent}
               </span>
             )}
+            {extraToolbarActions}
             {showButton && buttonOnClick && (
               <Button
                 variant='fill'
@@ -527,10 +613,10 @@ export const Table = <TData extends Record<string, any>>({
             </tbody>
           </table>
 
-          {/* Empty State */}
+          {/* Empty / Loading State */}
           {renderRows.length === 0 && (
             <div className='py-8 text-center text-xs text-gray-500 sm:py-12 sm:text-sm'>
-              {emptyMessage}
+              {serverPagination?.isLoading ? 'Loading...' : emptyMessage}
             </div>
           )}
           {showLoadMoreSentinel && (
@@ -544,78 +630,79 @@ export const Table = <TData extends Record<string, any>>({
       </div>
 
       {/* Pagination */}
-      {enablePagination && totalPages > 1 && (
-        <div className='mt-3 flex flex-col items-center gap-2 sm:mt-4 sm:flex-row sm:justify-between sm:gap-2'>
-          <div className='flex items-center gap-2'>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setCurrentPage(0);
-              }}
-              className='rounded border border-gray-200 px-2 py-1 text-xs sm:px-2 sm:py-1 sm:text-sm'
-            >
-              {[5, 10, 20, 30, 50].map((size) => (
-                <option key={size} value={size}>
-                  Show {size}
-                </option>
-              ))}
-            </select>
-            <span className='text-xs text-gray-600 sm:text-sm'>entries</span>
-          </div>
-
-          <div className='flex items-center gap-1 sm:gap-2'>
-            <button
-              className='rounded border border-gray-200 px-2 py-1 text-xs transition-colors hover:bg-gray-50 disabled:opacity-50 sm:px-3 sm:py-1 sm:text-sm'
-              onClick={handlePreviousPage}
-              disabled={currentPage === 0}
-            >
-              Previous
-            </button>
-            <div className='flex items-center gap-1'>
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNumber: number;
-                if (totalPages <= 5) {
-                  pageNumber = i;
-                } else if (currentPage < 3) {
-                  pageNumber = i;
-                } else if (currentPage > totalPages - 4) {
-                  pageNumber = totalPages - 5 + i;
-                } else {
-                  pageNumber = currentPage - 2 + i;
-                }
-
-                return (
-                  <button
-                    key={pageNumber}
-                    onClick={() => setCurrentPage(pageNumber)}
-                    className={`min-w-[28px] rounded px-1.5 py-1 text-xs sm:min-w-[32px] sm:px-2 sm:py-1 sm:text-sm ${
-                      currentPage === pageNumber
-                        ? 'bg-blue-600 text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    {pageNumber + 1}
-                  </button>
-                );
-              })}
+      {enablePagination &&
+        (totalPages > 1 || (isServerPaginated && totalItems > 0)) && (
+          <div className='mt-3 flex flex-col items-center gap-2 sm:mt-4 sm:flex-row sm:justify-between sm:gap-2'>
+            <div className='flex items-center gap-2'>
+              <select
+                value={activePageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className='rounded border border-gray-200 px-2 py-1 text-xs sm:px-2 sm:py-1 sm:text-sm'
+              >
+                {[5, 10, 20, 30, 50].map((size) => (
+                  <option key={size} value={size}>
+                    Show {size}
+                  </option>
+                ))}
+              </select>
+              <span className='text-xs text-gray-600 sm:text-sm'>entries</span>
             </div>
-            <button
-              className='rounded border border-gray-200 px-2 py-1 text-xs transition-colors hover:bg-gray-50 disabled:opacity-50 sm:px-3 sm:py-1 sm:text-sm'
-              onClick={handleNextPage}
-              disabled={currentPage >= totalPages - 1}
-            >
-              Next
-            </button>
-          </div>
 
-          <div className='text-xs text-gray-600 sm:text-sm'>
-            Showing {currentPage * pageSize + 1} to{' '}
-            {Math.min((currentPage + 1) * pageSize, sortedRows.length)} of{' '}
-            {sortedRows.length} entries
+            <div className='flex items-center gap-1 sm:gap-2'>
+              <button
+                className='rounded border border-gray-200 px-2 py-1 text-xs transition-colors hover:bg-gray-50 disabled:opacity-50 sm:px-3 sm:py-1 sm:text-sm'
+                onClick={handlePreviousPage}
+                disabled={activePage === 0 || serverPagination?.isLoading}
+              >
+                Previous
+              </button>
+              <div className='flex items-center gap-1'>
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNumber: number;
+                  if (totalPages <= 5) {
+                    pageNumber = i;
+                  } else if (activePage < 3) {
+                    pageNumber = i;
+                  } else if (activePage > totalPages - 4) {
+                    pageNumber = totalPages - 5 + i;
+                  } else {
+                    pageNumber = activePage - 2 + i;
+                  }
+
+                  return (
+                    <button
+                      key={pageNumber}
+                      onClick={() => handleGoToPage(pageNumber)}
+                      disabled={serverPagination?.isLoading}
+                      className={`min-w-[28px] rounded px-1.5 py-1 text-xs sm:min-w-[32px] sm:px-2 sm:py-1 sm:text-sm ${
+                        activePage === pageNumber
+                          ? 'bg-blue-600 text-white'
+                          : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      {pageNumber + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                className='rounded border border-gray-200 px-2 py-1 text-xs transition-colors hover:bg-gray-50 disabled:opacity-50 sm:px-3 sm:py-1 sm:text-sm'
+                onClick={handleNextPage}
+                disabled={
+                  activePage >= totalPages - 1 || serverPagination?.isLoading
+                }
+              >
+                Next
+              </button>
+            </div>
+
+            <div className='text-xs text-gray-600 sm:text-sm'>
+              Showing {totalItems === 0 ? 0 : activePage * activePageSize + 1}{' '}
+              to {Math.min((activePage + 1) * activePageSize, totalItems)} of{' '}
+              {totalItems} entries
+            </div>
           </div>
-        </div>
-      )}
+        )}
     </div>
   );
 };

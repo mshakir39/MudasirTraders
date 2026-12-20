@@ -14,7 +14,7 @@
     "build": "next build",
     "start": "NODE_OPTIONS='--dns-result-order=ipv4first --no-network-family-autoselection' next start",
     "format": "prettier --write --ignore-path .gitignore .",
-    "lint": "next lint",
+    "lint": "eslint .",
     "remove-unused-imports": "node scripts/remove-unused-imports.js",
     "restore-css-imports": "node scripts/restore-css-imports.js",
     "check-css-imports": "node scripts/check-css-imports.js",
@@ -53,7 +53,8 @@
     "react-markdown": "^10.1.0",
     "react-toastify": "^10.0.5",
     "recharts": "^2.15.3",
-    "swiper": "^12.0.3"
+    "swiper": "^12.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@jest/globals": "^30.4.1",

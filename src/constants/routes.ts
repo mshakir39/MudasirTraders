@@ -21,8 +21,6 @@ export const ROUTES = {
   DEALERS: '/dashboard/dealers',
   CHARGING_ANALYTICS: '/dashboard/charging-analytics',
   AI_ASSISTANT: '/dashboard/ai-assistant',
-  PRICE_LIST: '/dashboard/priceList',
-  SCRAP_STOCK: '/dashboard/scrapStock',
   REVIEWS: '/dashboard/reviews',
   CLAIMS: '/dashboard/claims',
 
@@ -53,8 +51,6 @@ export const ROUTE_GROUPS = {
     ROUTES.DEALERS,
     ROUTES.CHARGING_ANALYTICS,
     ROUTES.AI_ASSISTANT,
-    ROUTES.PRICE_LIST,
-    ROUTES.SCRAP_STOCK,
     ROUTES.REVIEWS,
   ],
 
@@ -73,8 +69,6 @@ export const ROUTE_GROUPS = {
     ROUTES.DEALERS,
     ROUTES.CHARGING_ANALYTICS,
     ROUTES.AI_ASSISTANT,
-    ROUTES.PRICE_LIST,
-    ROUTES.SCRAP_STOCK,
     ROUTES.WARRANTY_CHECK,
     ROUTES.REVIEWS,
   ],
