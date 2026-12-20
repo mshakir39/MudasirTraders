@@ -1,4 +1,3 @@
-'use server';
 import {
   getCategories,
   createCategory,

@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 
 interface StoreDetail {
   storeName: string;
@@ -15,6 +16,7 @@ interface StoreDetail {
 
 export async function getStoreDetail() {
   try {
+    await requireAdminSession();
     const storeDetail = await executeOperation('storeDetail', 'findAll');
     return {
       success: true,
@@ -27,6 +29,7 @@ export async function getStoreDetail() {
 
 export async function createStoreDetail(data: StoreDetail) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('storeDetail', 'insertOne', {
       ...data,
       createdAt: new Date(),
@@ -42,6 +45,7 @@ export async function updateStoreDetail(
   data: Partial<StoreDetail>
 ) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('storeDetail', 'updateOne', {
       documentId: id,
       ...data,
@@ -55,6 +59,7 @@ export async function updateStoreDetail(
 
 export async function upsertStoreDetail(data: StoreDetail) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('storeDetail', 'upsert', {
       ...data,
       updatedAt: new Date(),

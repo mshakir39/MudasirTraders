@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { buildSalesFilter, SALES_BATCH_SIZE } from '@/lib/salesQuery';
 
@@ -52,6 +53,7 @@ interface SalesData {
 
 export async function createSale(data: SalesData) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('sales', 'insertOne', {
       ...data,
       createdAt: new Date(),
@@ -64,6 +66,7 @@ export async function createSale(data: SalesData) {
 
 export async function updateSale(id: string, data: Partial<SalesData>) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('sales', 'updateOne', {
       documentId: id,
       ...data,
@@ -77,6 +80,7 @@ export async function updateSale(id: string, data: Partial<SalesData>) {
 
 export async function deleteSale(id: string) {
   try {
+    await requireAdminSession();
     if (!id) {
       throw new Error('Sale ID is required');
     }
@@ -108,6 +112,7 @@ export async function getSalesPaginated(
   }
 ) {
   try {
+    await requireAdminSession();
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(Math.max(1, limit), 200);
     const filter = buildSalesFilter(options);
@@ -141,6 +146,7 @@ export async function getSalesPaginated(
 
 export async function getSalesCustomerNames() {
   try {
+    await requireAdminSession();
     const db = await connectToMongoDB();
     if (!db) {
       throw new Error('Failed to connect to database');
@@ -159,6 +165,7 @@ export async function getSalesCustomerNames() {
 
 export async function getSales() {
   try {
+    await requireAdminSession();
     const result = (await executeOperation('sales', 'findPaginated', {
       filter: {},
       sort: { date: -1 },
@@ -174,6 +181,7 @@ export async function getSales() {
 
 export async function getSalesByDateRange(startDate: Date, endDate: Date) {
   try {
+    await requireAdminSession();
     if (!startDate || !endDate) {
       throw new Error('Start date and end date are required');
     }
@@ -196,6 +204,7 @@ export async function getSalesByDateRange(startDate: Date, endDate: Date) {
 
 export async function getSalesByCustomer(customerName: string) {
   try {
+    await requireAdminSession();
     const result = (await executeOperation('sales', 'findPaginated', {
       filter: buildSalesFilter({ customerName }),
       sort: { date: -1 },

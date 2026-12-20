@@ -1,40 +1,41 @@
-'use server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ENABLE_DEBUG_ENDPOINTS !== 'true'
+  ) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     const db = await connectToMongoDB();
     if (!db) {
-      return Response.json(
+      return NextResponse.json(
         { error: 'Failed to connect to database' },
         { status: 500 }
       );
     }
 
-    // Check if stockHistory collection exists and has data
     const historyCollection = db.collection('stockHistory');
     const count = await historyCollection.countDocuments();
     const sample = await historyCollection.find().limit(5).toArray();
 
-    // Also check stock collection
     const stockCollection = db.collection('stock');
     const stockCount = await stockCollection.countDocuments();
     const stockSample = await stockCollection.find().limit(3).toArray();
 
-    return Response.json({
-      stockHistory: {
-        exists: true,
-        count: count,
-        sample: sample,
-      },
-      stock: {
-        exists: true,
-        count: stockCount,
-        sample: stockSample,
-      },
+    return NextResponse.json({
+      stockHistory: { exists: true, count, sample },
+      stock: { exists: true, count: stockCount, sample: stockSample },
     });
   } catch (error: any) {
     console.error('Debug error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

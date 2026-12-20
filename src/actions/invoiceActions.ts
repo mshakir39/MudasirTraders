@@ -1,6 +1,7 @@
 'use server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 import { revalidatePath } from 'next/cache';
 import { InvoiceDataUtil } from '@/utils/invoiceDataUtil';
@@ -80,6 +81,7 @@ function revalidateInvoicePaths() {
 
 export async function createInvoice(data: InvoiceData) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('invoices', 'insertOne', {
       ...data,
       createdAt: new Date(),
@@ -93,6 +95,7 @@ export async function createInvoice(data: InvoiceData) {
 
 export async function updateInvoice(id: string, data: Partial<InvoiceData>) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('invoices', 'updateOne', {
       documentId: id,
       ...data,
@@ -107,10 +110,12 @@ export async function updateInvoice(id: string, data: Partial<InvoiceData>) {
 
 export async function deleteInvoice(id: string) {
   try {
+    await requireAdminSession();
+    const normalizedId = normalizeInvoiceIdForMongo(id);
     // Check if this is a consolidated invoice
-    const invoiceToDelete = await executeOperation('invoices', 'findOne', {
-      _id: id,
-    }) as any;
+    const invoiceToDelete = (await executeOperation('invoices', 'findOne', {
+      _id: normalizedId ?? id,
+    })) as any;
 
     if (invoiceToDelete && invoiceToDelete.consolidatedFrom && Array.isArray(invoiceToDelete.consolidatedFrom)) {
       console.log('🔄 Deleting consolidated invoice - reverting voided invoices...');
@@ -177,6 +182,7 @@ export async function deleteInvoice(id: string) {
 // ✅ Now uses server-side pagination — MongoDB does sort/skip/limit
 export async function getInvoicesPaginated(page = 1, limit = 50) {
   try {
+    await requireAdminSession();
     const result = (await executeOperation('invoices', 'findPaginated', {
       filter: {},
       sort: { createdAt: -1 },
@@ -210,6 +216,7 @@ export async function getInvoicesPaginated(page = 1, limit = 50) {
 // ✅ Also updated — uses findPaginated with no limit for full list
 export async function getInvoices() {
   try {
+    await requireAdminSession();
     const result = (await executeOperation('invoices', 'findPaginated', {
       filter: {},
       sort: { createdDate: -1 },
@@ -229,7 +236,11 @@ export async function getInvoices() {
 
 export async function getInvoiceById(id: string) {
   try {
-    const invoices = await executeOperation('invoices', 'find', { _id: id });
+    await requireAdminSession();
+    const normalizedId = normalizeInvoiceIdForMongo(id);
+    const invoices = await executeOperation('invoices', 'find', {
+      _id: normalizedId ?? id,
+    });
     let invoice = Array.isArray(invoices) ? invoices[0] : invoices;
 
     // Fallback to invoiceNo
@@ -248,6 +259,7 @@ export async function getInvoiceById(id: string) {
 
 export async function getInvoicesByCustomer(customerName: string) {
   try {
+    await requireAdminSession();
     const invoices = await executeOperation('invoices', 'find', {
       customerName,
     });
@@ -259,6 +271,7 @@ export async function getInvoicesByCustomer(customerName: string) {
 
 export async function getInvoicesByDateRange(startDate: Date, endDate: Date) {
   try {
+    await requireAdminSession();
     const invoices = await executeOperation('invoices', 'find', {
       invoiceDate: { $gte: startDate, $lte: endDate },
     });
@@ -273,6 +286,7 @@ export async function updateInvoicePaymentStatus(
   paymentStatus: 'pending' | 'paid' | 'partial'
 ) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('invoices', 'updateOne', {
       documentId: id,
       paymentStatus,
@@ -287,6 +301,7 @@ export async function updateInvoicePaymentStatus(
 // NEW: Get customer pending and partial invoices for consolidation
 export async function getCustomerPendingInvoices(customerId: string) {
   try {
+    await requireAdminSession();
     // Import ObjectId for MongoDB queries
     const { ObjectId } = require('mongodb');
 
@@ -440,6 +455,7 @@ export async function createConsolidatedInvoice(
   vehicleNo?: string // Add vehicle number
 ) {
   try {
+    await requireAdminSession();
     console.log('🔍 Debug - createConsolidatedInvoice called with:', {
       pendingInvoiceIds,
       previousAmounts,
@@ -879,13 +895,17 @@ export async function createConsolidatedInvoice(
 // NEW: Get invoice transfer chain (audit trail)
 export async function getInvoiceTransferChain(invoiceId: string) {
   try {
+    await requireAdminSession();
     const chain = [];
-    let currentId = invoiceId;
+    const visited = new Set<string>();
+    let currentId: string | null = invoiceId;
 
     // Build chain forward (follow replacedBy links)
-    while (currentId) {
+    while (currentId && !visited.has(currentId)) {
+      visited.add(currentId);
+      const normalizedCurrentId = normalizeInvoiceIdForMongo(currentId);
       const invoice = await executeOperation('invoices', 'findOne', {
-        _id: currentId,
+        _id: normalizedCurrentId ?? currentId,
       });
 
       if (!invoice || typeof invoice !== 'object') break;
@@ -895,7 +915,7 @@ export async function getInvoiceTransferChain(invoiceId: string) {
 
       // Follow replacedBy link
       if (invoiceObj.replacedBy) {
-        currentId = invoiceObj.replacedBy;
+        currentId = String(invoiceObj.replacedBy);
       } else {
         break;
       }
@@ -929,59 +949,60 @@ export async function getInvoiceTransferChain(invoiceId: string) {
   }
 }
 
-// Helper: Generate invoice number (you may already have this)
+// Atomic MongoDB counter-based invoice number generator
 export async function generateInvoiceNumber(): Promise<string> {
-  try {
-    // Use our existing MongoDB connection utility
-    const { connectToMongoDB } = await import('@/app/libs/connectToMongoDB');
-    const db = await connectToMongoDB();
+  await requireAdminSession();
+  const db = await connectToMongoDB();
 
-    if (!db) {
-      throw new Error('Failed to connect to database');
-    }
+  if (!db) {
+    throw new Error('Failed to connect to database');
+  }
 
-    const lastInvoice = await db
-      .collection('invoices')
-      .find({})
-      .sort({ invoiceNo: -1 })
-      .limit(1)
-      .toArray();
+  const counters = db.collection<{ _id: string; seq: number }>('counters');
 
-    console.log('🔍 Debug - Last invoice from database:', lastInvoice);
+  // Fast path: atomically increment existing counter
+  const incremented = await counters.findOneAndUpdate(
+    { _id: 'invoiceNo' },
+    { $inc: { seq: 1 } },
+    { returnDocument: 'after' }
+  );
 
-    let lastNumber = 0;
+  if (incremented && typeof incremented.seq === 'number') {
+    return String(incremented.seq).padStart(8, '0');
+  }
 
-    if (Array.isArray(lastInvoice) && lastInvoice.length > 0) {
-      const lastInvoiceData = lastInvoice[0] as any;
-      console.log('🔍 Debug - Last invoice object:', {
-        invoiceNo: lastInvoiceData.invoiceNo,
-        invoiceNumber: lastInvoiceData.invoiceNumber,
-      });
+  // First-time initialization: seed counter from highest existing numeric invoiceNo
+  const existingInvoices = await db
+    .collection('invoices')
+    .find({}, { projection: { invoiceNo: 1, invoiceNumber: 1 } })
+    .toArray();
 
-      // Try both field names - invoiceNo or invoiceNumber
-      const invoiceNumberField =
-        lastInvoiceData.invoiceNo || lastInvoiceData.invoiceNumber;
-      console.log('🔍 Debug - Using invoice number field:', invoiceNumberField);
-
-      if (invoiceNumberField) {
-        lastNumber =
-          parseInt(String(invoiceNumberField).replace(/\D/g, '')) || 0;
+  let maxExisting = 0;
+  for (const doc of existingInvoices) {
+    const raw = doc.invoiceNo || doc.invoiceNumber;
+    if (raw) {
+      const parsed = parseInt(String(raw).replace(/\D/g, ''), 10);
+      if (Number.isFinite(parsed) && parsed > maxExisting) {
+        maxExisting = parsed;
       }
     }
-
-    console.log('🔍 Debug - Last number parsed:', lastNumber);
-
-    const newNumber = String(lastNumber + 1).padStart(8, '0');
-    console.log('🔍 Debug - New invoice number:', newNumber);
-
-    return newNumber;
-  } catch (error) {
-    console.error('🔍 Debug - Error in generateInvoiceNumber:', error);
-    // Fallback to timestamp-based number
-    const fallbackNumber = String(Date.now()).slice(-8);
-    console.log('🔍 Debug - Using fallback number:', fallbackNumber);
-    return fallbackNumber;
   }
+
+  // Atomically seed only if not yet inserted by a concurrent caller
+  await counters.updateOne(
+    { _id: 'invoiceNo' },
+    { $setOnInsert: { seq: maxExisting } },
+    { upsert: true }
+  );
+
+  const nextCounter = await counters.findOneAndUpdate(
+    { _id: 'invoiceNo' },
+    { $inc: { seq: 1 } },
+    { returnDocument: 'after' }
+  );
+
+  const nextSeq = nextCounter?.seq ?? maxExisting + 1;
+  return String(nextSeq).padStart(8, '0');
 }
 
 // Helper: Update stock for products (you may already have this)

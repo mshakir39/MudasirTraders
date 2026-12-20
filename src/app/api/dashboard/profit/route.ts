@@ -1,7 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateProfitForDateRange } from '@/actions/dashboardActions';
+import {
+  DASHBOARD_UNLOCK_COOKIE,
+  requireApiAdmin,
+  verifyDashboardUnlockToken,
+} from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  const unlockToken = request.cookies.get(DASHBOARD_UNLOCK_COOKIE)?.value;
+  if (!verifyDashboardUnlockToken(unlockToken)) {
+    return NextResponse.json(
+      { error: 'Dashboard is locked. Password verification required.' },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const { startDate, endDate } = body;
@@ -47,6 +63,17 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  const unlockToken = request.cookies.get(DASHBOARD_UNLOCK_COOKIE)?.value;
+  if (!verifyDashboardUnlockToken(unlockToken)) {
+    return NextResponse.json(
+      { error: 'Dashboard is locked. Password verification required.' },
+      { status: 403 }
+    );
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get('startDate');

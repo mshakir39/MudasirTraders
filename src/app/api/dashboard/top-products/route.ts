@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
+import {
+  DASHBOARD_UNLOCK_COOKIE,
+  requireApiAdmin,
+  verifyDashboardUnlockToken,
+} from '@/lib/auth';
 
 // Helper function to safely convert to number
 const toNumber = (value: any): number => {
@@ -31,6 +36,17 @@ const getSaleDate = (sale: any): Date | null => {
 };
 
 export async function GET(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  const unlockCookie = request.cookies.get(DASHBOARD_UNLOCK_COOKIE)?.value;
+  if (!verifyDashboardUnlockToken(unlockCookie)) {
+    return NextResponse.json(
+      { error: 'Dashboard password verification required' },
+      { status: 403 }
+    );
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const startParam =

@@ -1,4 +1,3 @@
-'use server';
 import {
   getStock,
   createStock,

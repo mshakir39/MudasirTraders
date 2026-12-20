@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import fs from 'fs';
 import path from 'path';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 
 /* ───────────────── CONFIG ───────────────── */
 
@@ -37,9 +38,32 @@ const LLM_TIMEOUT_MS = 30_000;
 
 /* ───────────────── SAFETY ───────────────── */
 
+const AI_RATE_LIMIT_WINDOW_MS = 60_000;
+const AI_RATE_LIMIT_MAX_REQUESTS = 20;
+const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkAiRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = aiRateLimitMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    aiRateLimitMap.set(key, { count: 1, resetAt: now + AI_RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= AI_RATE_LIMIT_MAX_REQUESTS) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
 function isSafeToRead(filePath: string): boolean {
   const resolved = path.resolve(PROJECT_ROOT, filePath);
-  if (!resolved.startsWith(PROJECT_ROOT)) return false;
+  const rootPrefix = PROJECT_ROOT.endsWith(path.sep)
+    ? PROJECT_ROOT
+    : `${PROJECT_ROOT}${path.sep}`;
+  if (resolved !== PROJECT_ROOT && !resolved.startsWith(rootPrefix)) {
+    return false;
+  }
   return !BLOCKED_PATTERNS.some((p) => resolved.toLowerCase().includes(p));
 }
 
@@ -686,6 +710,16 @@ REMINDER: If the user's message uses Latin/English letters (even if the language
 /* ───────────────── API ROUTE ───────────────── */
 
 export async function POST(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  if (!checkAiRateLimit(auth.email)) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a minute before trying again.' },
+      { status: 429 }
+    );
+  }
+
   const startTime = Date.now();
 
   try {

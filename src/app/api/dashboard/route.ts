@@ -1,6 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
-import { NextRequest } from 'next/server';
+import {
+  DASHBOARD_UNLOCK_COOKIE,
+  requireApiAdmin,
+  verifyDashboardUnlockToken,
+} from '@/lib/auth';
 import logger from '@/utils/logger';
 
 interface SeriesStockItem {
@@ -224,6 +228,17 @@ const verifySalesStockSync = (salesData: any[], stockData: any[]) => {
 };
 
 export async function GET(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  const unlockToken = request.cookies.get(DASHBOARD_UNLOCK_COOKIE)?.value;
+  if (!verifyDashboardUnlockToken(unlockToken)) {
+    return NextResponse.json(
+      { success: false, error: 'Dashboard is locked. Password verification required.' },
+      { status: 403 }
+    );
+  }
+
   try {
     logger.info('🔄 Starting dashboard data fetch...');
     const db = await connectToMongoDB();

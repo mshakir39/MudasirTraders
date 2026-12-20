@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { MongoClient, ObjectId } from 'mongodb';
+import { requireApiAdmin } from '@/lib/auth';
 
 const uri = process.env.MONGODB_URI!;
 const client = new MongoClient(uri);
@@ -52,7 +53,17 @@ const sampleMeetups = [
   },
 ];
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ENABLE_DEBUG_ENDPOINTS !== 'true'
+  ) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     await client.connect();
     const database = client.db('mudasirTraders');

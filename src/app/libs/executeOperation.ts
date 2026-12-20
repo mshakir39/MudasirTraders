@@ -1,5 +1,4 @@
-'use server';
-import { ObjectId } from 'mongodb';
+import { Db, ObjectId } from 'mongodb';
 import { connectToMongoDB } from './connectToMongoDB';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
 
@@ -11,6 +10,94 @@ function serializeDoc(doc: any): Record<string, any> {
       key === '_id' ? doc[key].toString() : doc[key];
   }
   return result;
+}
+
+/**
+ * Brand-scoped stock document & series matcher.
+ * Always filters by `brandName` first when provided so identical series names
+ * across different brands (e.g. N70 across Exide/Phoenix/AGS) never collide.
+ */
+async function findMatchingStockDocAndSeries(
+  db: Db,
+  collectionName: string,
+  series: string,
+  brandName?: string
+): Promise<{ stockDoc: any; seriesStock: any } | null> {
+  const trimmedBrand = brandName ? String(brandName).trim() : '';
+  const exactFilter: Record<string, any> = { 'seriesStock.series': series };
+  if (trimmedBrand) {
+    exactFilter.brandName = trimmedBrand;
+  }
+
+  let stockDoc = await db.collection(collectionName).findOne(exactFilter);
+
+  // Fallback 1: exact series match within case-insensitive brand if provided
+  if (!stockDoc && trimmedBrand) {
+    const escapedBrand = trimmedBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    stockDoc = await db.collection(collectionName).findOne({
+      brandName: { $regex: `^${escapedBrand}$`, $options: 'i' },
+      'seriesStock.series': series,
+    });
+  }
+
+  // Fallback 2: normalized series matching scoped to brand (or all brands only if brandName omitted)
+  if (!stockDoc) {
+    const normalizedTarget = normalizeSeriesForMatching(series);
+    const brandQuery: Record<string, any> = trimmedBrand
+      ? {
+          brandName: {
+            $regex: `^${trimmedBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+            $options: 'i',
+          },
+        }
+      : {};
+
+    const candidates = await db
+      .collection(collectionName)
+      .find(brandQuery)
+      .toArray();
+
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate.seriesStock)) {
+        const match = candidate.seriesStock.find(
+          (item: any) =>
+            normalizeSeriesForMatching(String(item.series || '')) ===
+            normalizedTarget
+        );
+        if (match) {
+          return { stockDoc: candidate, seriesStock: match };
+        }
+      }
+    }
+
+    // Final legacy fallback if brandName was provided but didn't match DB brand casing/naming
+    if (trimmedBrand) {
+      const exactAnyBrand = await db
+        .collection(collectionName)
+        .findOne({ 'seriesStock.series': series });
+      if (exactAnyBrand && Array.isArray(exactAnyBrand.seriesStock)) {
+        const match = exactAnyBrand.seriesStock.find(
+          (item: any) => item.series === series
+        );
+        if (match) {
+          return { stockDoc: exactAnyBrand, seriesStock: match };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  const seriesStock = Array.isArray(stockDoc.seriesStock)
+    ? stockDoc.seriesStock.find(
+        (item: any) =>
+          item.series === series ||
+          normalizeSeriesForMatching(String(item.series || '')) ===
+            normalizeSeriesForMatching(series)
+      )
+    : null;
+
+  return seriesStock ? { stockDoc, seriesStock } : null;
 }
 
 export async function executeOperation(
@@ -115,240 +202,107 @@ export async function executeOperation(
           );
 
         case 'updateStockQuantity':
-          const quantity = document.quantity;
-          let seriesDocument = await db
-            .collection(collectionName)
-            .findOne({ 'seriesStock.series': series });
-
-          // Fallback: try normalized matching if exact match fails
-          if (!seriesDocument) {
-            const normalizedSeries = normalizeSeriesForMatching(series);
-            const allStock = await db.collection(collectionName).find({}).toArray();
-            for (const stockDoc of allStock || []) {
-              if (stockDoc.seriesStock && Array.isArray(stockDoc.seriesStock)) {
-                const matchingSeries = stockDoc.seriesStock.find((item: any) => {
-                  const dbSeries = String(item.series || '');
-                  const normalizedDbSeries = normalizeSeriesForMatching(dbSeries);
-                  return normalizedDbSeries === normalizedSeries;
-                });
-                
-                if (matchingSeries) {
-                  seriesDocument = stockDoc;
-                  break;
-                }
-              }
-            }
+        case 'updateStockAndSoldCount': {
+          const qty = parseInt(document.quantity, 10) || 0;
+          if (qty <= 0) {
+            throw new Error(`Invalid stock quantity: ${document.quantity}`);
           }
 
-          if (seriesDocument) {
-            const seriesStock = seriesDocument.seriesStock.find(
-              (item: any) => item.series === series || 
-                normalizeSeriesForMatching(item.series) === normalizeSeriesForMatching(series)
+          const matched = await findMatchingStockDocAndSeries(
+            db,
+            collectionName,
+            series,
+            brandName
+          );
+
+          if (!matched) {
+            throw new Error(
+              `Series '${series}'${brandName ? ` for brand '${brandName}'` : ''} not found in stock.`
             );
-            if (seriesStock) {
-              const currentInStock = seriesStock.inStock;
-              if (currentInStock === 0) {
-                throw new Error(
-                  `Stock for series '${series}' is already depleted.`
-                );
-              } else if (quantity > currentInStock) {
-                throw new Error(
-                  `Insufficient stock for series '${series}'. Available stock: ${currentInStock}`
-                );
-              } else {
-                const newInStock = currentInStock - quantity;
-                return await db.collection(collectionName).updateOne(
-                  { 'seriesStock.series': seriesStock.series },
-                  {
-                    $set: { 'seriesStock.$.inStock': newInStock },
-                    $inc: { 'seriesStock.$.soldCount': quantity },
-                  }
-                );
-              }
-            } else {
-              throw new Error(`Series '${series}' not found in stock.`);
-            }
-          } else {
-            throw new Error(`Series '${series}' not found.`);
           }
 
-        case 'updateStockAndSoldCount':
-          const updateQuantity = parseInt(document.quantity) || 0;
-          let updateSeriesDoc = await db
-            .collection(collectionName)
-            .findOne({ 'seriesStock.series': series });
+          const { stockDoc, seriesStock } = matched;
 
-          // Fallback: try normalized matching if exact match fails
-          if (!updateSeriesDoc) {
-            const normalizedSeries = normalizeSeriesForMatching(series);
-            const allStock = await db.collection(collectionName).find({}).toArray();
-            for (const stockDoc of allStock || []) {
-              if (stockDoc.seriesStock && Array.isArray(stockDoc.seriesStock)) {
-                const matchingSeries = stockDoc.seriesStock.find((item: any) => {
-                  const dbSeries = String(item.series || '');
-                  const normalizedDbSeries = normalizeSeriesForMatching(dbSeries);
-                  return normalizedDbSeries === normalizedSeries;
-                });
-                
-                if (matchingSeries) {
-                  updateSeriesDoc = stockDoc;
-                  break;
-                }
-              }
+          // Atomic conditional decrement scoped by exact stock document _id + series + sufficient stock
+          const updateResult = await db.collection(collectionName).updateOne(
+            {
+              _id: stockDoc._id,
+              seriesStock: {
+                $elemMatch: {
+                  series: seriesStock.series,
+                  inStock: { $gte: qty },
+                },
+              },
+            },
+            {
+              $inc: {
+                'seriesStock.$.inStock': -qty,
+                'seriesStock.$.soldCount': qty,
+              },
+              $set: {
+                'seriesStock.$.updatedDate': new Date().toISOString(),
+              },
             }
-          }
+          );
 
-          if (updateSeriesDoc) {
-            const seriesStock = updateSeriesDoc.seriesStock.find(
-              (item: any) => item.series === series || 
-                normalizeSeriesForMatching(item.series) === normalizeSeriesForMatching(series)
+          if (updateResult.modifiedCount === 0) {
+            // Re-read current stock for accurate error message
+            const currentInStock = parseInt(seriesStock.inStock, 10) || 0;
+            if (currentInStock <= 0) {
+              throw new Error(
+                `Stock for series '${series}' is already depleted.`
+              );
+            }
+            throw new Error(
+              `Insufficient stock for series '${series}'. Available stock: ${currentInStock}`
             );
-            if (seriesStock) {
-              const currentInStock = parseInt(seriesStock.inStock) || 0;
-              const currentSoldCount = parseInt(seriesStock.soldCount) || 0;
-
-              if (currentInStock === 0) {
-                throw new Error(
-                  `Stock for series '${series}' is already depleted.`
-                );
-              } else if (updateQuantity > currentInStock) {
-                throw new Error(
-                  `Insufficient stock for series '${series}'. Available stock: ${currentInStock}`
-                );
-              } else {
-                const newInStock = currentInStock - updateQuantity;
-                const newSoldCount = currentSoldCount + updateQuantity;
-
-                return await db.collection(collectionName).updateOne(
-                  { 'seriesStock.series': seriesStock.series },
-                  {
-                    $set: {
-                      'seriesStock.$.inStock': newInStock,
-                      'seriesStock.$.soldCount': newSoldCount,
-                    },
-                  }
-                );
-              }
-            } else {
-              throw new Error(`Series '${series}' not found in stock.`);
-            }
-          } else {
-            throw new Error(`Series '${series}' not found.`);
           }
+
+          return updateResult;
+        }
 
         case 'restoreStockFromInvoice':
-          const restoreQuantity = parseInt(document.quantity) || 0;
-          const restoreSeries = document.series;
+        case 'addStockAndDecrementSoldCount': {
+          const restoreQuantity = parseInt(document.quantity, 10) || 0;
+          const targetSeries = document.series;
 
-          let restoreSeriesDoc = await db
-            .collection(collectionName)
-            .findOne({ 'seriesStock.series': restoreSeries });
-
-          // Fallback: try normalized matching if exact match fails
-          if (!restoreSeriesDoc) {
-            const normalizedSeries = normalizeSeriesForMatching(restoreSeries);
-            const allStock = await db.collection(collectionName).find({}).toArray();
-            for (const stockDoc of allStock || []) {
-              if (stockDoc.seriesStock && Array.isArray(stockDoc.seriesStock)) {
-                const matchingSeries = stockDoc.seriesStock.find((item: any) => {
-                  const dbSeries = String(item.series || '');
-                  const normalizedDbSeries = normalizeSeriesForMatching(dbSeries);
-                  return normalizedDbSeries === normalizedSeries;
-                });
-                
-                if (matchingSeries) {
-                  restoreSeriesDoc = stockDoc;
-                  break;
-                }
-              }
-            }
+          if (restoreQuantity <= 0) {
+            throw new Error(`Invalid restore quantity: ${document.quantity}`);
           }
 
-          if (restoreSeriesDoc) {
-            const seriesStock = restoreSeriesDoc.seriesStock.find(
-              (item: any) => item.series === restoreSeries || 
-                normalizeSeriesForMatching(item.series) === normalizeSeriesForMatching(restoreSeries)
+          const matched = await findMatchingStockDocAndSeries(
+            db,
+            collectionName,
+            targetSeries,
+            brandName
+          );
+
+          if (!matched) {
+            throw new Error(
+              `Series '${targetSeries}'${brandName ? ` for brand '${brandName}'` : ''} not found in stock.`
             );
-            if (seriesStock) {
-              const currentInStock = parseInt(seriesStock.inStock) || 0;
-              const currentSoldCount = parseInt(seriesStock.soldCount) || 0;
-              const newInStock = currentInStock + restoreQuantity;
-              const newSoldCount = Math.max(
-                0,
-                currentSoldCount - restoreQuantity
-              );
-
-              return await db.collection(collectionName).updateOne(
-                { 'seriesStock.series': seriesStock.series },
-                {
-                  $set: {
-                    'seriesStock.$.inStock': newInStock,
-                    'seriesStock.$.soldCount': newSoldCount,
-                  },
-                }
-              );
-            } else {
-              throw new Error(`Series '${restoreSeries}' not found in stock.`);
-            }
-          } else {
-            throw new Error(`Series '${restoreSeries}' not found in stock.`);
           }
 
-        case 'addStockAndDecrementSoldCount':
-          const addQuantity = parseInt(document.quantity) || 0;
-          const addSeries = document.series;
+          const { stockDoc, seriesStock } = matched;
+          const currentSoldCount = parseInt(seriesStock.soldCount, 10) || 0;
+          const soldDecrement = Math.min(currentSoldCount, restoreQuantity);
 
-          let addSeriesDoc = await db
-            .collection(collectionName)
-            .findOne({ 'seriesStock.series': addSeries });
-
-          // Fallback: try normalized matching if exact match fails
-          if (!addSeriesDoc) {
-            const normalizedSeries = normalizeSeriesForMatching(addSeries);
-            const allStock = await db.collection(collectionName).find({}).toArray();
-            for (const stockDoc of allStock || []) {
-              if (stockDoc.seriesStock && Array.isArray(stockDoc.seriesStock)) {
-                const matchingSeries = stockDoc.seriesStock.find((item: any) => {
-                  const dbSeries = String(item.series || '');
-                  const normalizedDbSeries = normalizeSeriesForMatching(dbSeries);
-                  return normalizedDbSeries === normalizedSeries;
-                });
-                
-                if (matchingSeries) {
-                  addSeriesDoc = stockDoc;
-                  break;
-                }
-              }
+          return await db.collection(collectionName).updateOne(
+            {
+              _id: stockDoc._id,
+              'seriesStock.series': seriesStock.series,
+            },
+            {
+              $inc: {
+                'seriesStock.$.inStock': restoreQuantity,
+                'seriesStock.$.soldCount': -soldDecrement,
+              },
+              $set: {
+                'seriesStock.$.updatedDate': new Date().toISOString(),
+              },
             }
-          }
-
-          if (addSeriesDoc) {
-            const seriesStock = addSeriesDoc.seriesStock.find(
-              (item: any) => item.series === addSeries || 
-                normalizeSeriesForMatching(item.series) === normalizeSeriesForMatching(addSeries)
-            );
-            if (seriesStock) {
-              const currentInStock = parseInt(seriesStock.inStock) || 0;
-              const currentSoldCount = parseInt(seriesStock.soldCount) || 0;
-              const newInStock = currentInStock + addQuantity;
-              const newSoldCount = Math.max(0, currentSoldCount - addQuantity);
-
-              return await db.collection(collectionName).updateOne(
-                { 'seriesStock.series': seriesStock.series },
-                {
-                  $set: {
-                    'seriesStock.$.inStock': newInStock,
-                    'seriesStock.$.soldCount': newSoldCount,
-                    'seriesStock.$.updatedDate': new Date().toISOString(),
-                  },
-                }
-              );
-            } else {
-              throw new Error(`Series '${addSeries}' not found in stock.`);
-            }
-          } else {
-            throw new Error(`Series '${addSeries}' not found in stock.`);
-          }
+          );
+        }
 
         case 'updateSeriesStock':
           const stock = parseInt(document.seriesStock[0].inStock) || 0;

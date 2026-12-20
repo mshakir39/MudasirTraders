@@ -1,8 +1,11 @@
-'use server';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     const { invoiceNo } = await request.json();
 

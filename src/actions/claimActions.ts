@@ -1,6 +1,7 @@
 'use server';
 
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireAdminSession } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
 
@@ -46,6 +47,7 @@ export async function createBatteryClaim(claimData: {
   notes?: string;
 }) {
   try {
+    await requireAdminSession();
     const db = await connectToMongoDB();
     if (!db) {
       throw new Error('Database connection failed');
@@ -152,6 +154,7 @@ export async function getBatteryClaims(filter?: {
   limit?: number;
 }) {
   try {
+    await requireAdminSession();
     const db = await connectToMongoDB();
     if (!db) {
       throw new Error('Database connection failed');
@@ -213,6 +216,7 @@ export async function updateClaimStatus(
   notes?: string
 ) {
   try {
+    await requireAdminSession();
     const db = await connectToMongoDB();
     if (!db) {
       throw new Error('Database connection failed');
@@ -295,6 +299,7 @@ export async function updateClaimStatus(
 // 4. Delete a claim with option to restore replacement battery stock
 export async function deleteBatteryClaim(claimId: string, restoreStock: boolean = true) {
   try {
+    await requireAdminSession();
     const db = await connectToMongoDB();
     if (!db) {
       throw new Error('Database connection failed');

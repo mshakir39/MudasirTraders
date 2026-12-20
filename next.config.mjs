@@ -166,16 +166,11 @@ const nextConfig = {
           },
         ],
       },
-      // API routes CORS
+      // API routes: restrict caching of private API responses (same-origin by default)
       {
         source: '/api/:path*',
         headers: [
-          { key: 'Access-Control-Allow-Origin', value: '*' },
-          {
-            key: 'Access-Control-Allow-Methods',
-            value: 'GET, POST, PUT, DELETE, OPTIONS',
-          },
-          { key: 'Access-Control-Allow-Headers', value: 'Content-Type' },
+          { key: 'Cache-Control', value: 'no-store' },
         ],
       },
       // Cache static assets
@@ -219,8 +214,8 @@ const nextConfig = {
     removeConsole: process.env.NODE_ENV === 'production',
   },
 
-  // Enable source maps for production (helps with Lighthouse analysis)
-  productionBrowserSourceMaps: true,
+  // Disable browser source maps in production to avoid exposing full source code
+  productionBrowserSourceMaps: false,
 };
 
 export default nextConfig;

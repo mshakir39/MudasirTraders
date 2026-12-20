@@ -1,7 +1,7 @@
-'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
 import { InvoiceDataUtil } from '@/utils/invoiceDataUtil';
 import { generateInvoiceNumber } from '@/actions/invoiceActions';
+import { requireApiAdmin } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -75,8 +75,14 @@ async function trackPerformance<T>(
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiAdmin(req);
+  if (!auth.authorized) return auth.response;
+
   const formData = await req.json();
-  const requestId = `${formData.customerName}-${formData.customerContactNumber}-${Date.now()}`;
+  const requestId =
+    req.headers.get('x-idempotency-key') ||
+    formData.idempotencyKey ||
+    `${formData.customerName || ''}-${formData.customerContactNumber || ''}-${JSON.stringify(formData.productDetail || [])}`;
 
   if (processingInvoices.has(requestId)) {
     return NextResponse.json(
@@ -218,28 +224,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const lastInvoice: any = await executeOperation('invoices', 'findLast');
-    let nextInvoiceNumber;
-    if (lastInvoice && typeof lastInvoice === 'object') {
-      const lastInvoiceNumber = lastInvoice.invoiceNo;
-      const numericPart = lastInvoiceNumber.replace(/^.*?(\d+)$/, '$1'); // Extract the numeric part
-      const nextNumber = parseInt(numericPart) + 1;
-
-      // 🔒 VALIDATION: Ensure invoice number is valid
-      if (isNaN(nextNumber) || nextNumber <= 0) {
-        return NextResponse.json(
-          {
-            error: `Invalid invoice number generated: ${nextNumber}`,
-            showToast: true,
-          },
-          { status: 400 }
-        );
-      }
-
-      nextInvoiceNumber = nextNumber.toString().padStart(8, '0'); // Ensure exactly 8 digits
-    } else {
-      nextInvoiceNumber = '00000001'; // Start with 1 if no invoices exist
-    }
+    const nextInvoiceNumber = await generateInvoiceNumber();
 
     // 🔒 VALIDATION: Ensure invoice number format is correct
     if (!/^\d{8}$/.test(nextInvoiceNumber)) {
@@ -1334,6 +1319,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const auth = await requireApiAdmin(req);
+  if (!auth.authorized) return auth.response;
+
   try {
     const { additionalPayment, paymentMethod, id } = await req.json();
 
@@ -1497,6 +1485,9 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = await requireApiAdmin(req);
+  if (!auth.authorized) return auth.response;
+
   try {
     const { id } = await req.json();
 

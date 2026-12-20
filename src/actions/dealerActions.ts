@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { IDealer } from '../../interfaces';
 import { IDealerBill } from '../../interfaces';
 
@@ -82,6 +83,7 @@ interface UpdateDealerData extends Partial<CreateDealerData> {
 
 export async function createDealer(data: CreateDealerData) {
   try {
+    await requireAdminSession();
     const dealerData = {
       ...data,
       isActive: true,
@@ -101,6 +103,7 @@ export async function createDealer(data: CreateDealerData) {
 
 export async function getDealers() {
   try {
+    await requireAdminSession();
     const dealers = await executeOperation('dealers', 'findAll');
     return { success: true, data: dealers };
   } catch (error: any) {
@@ -110,6 +113,7 @@ export async function getDealers() {
 
 export async function getDealerById(id: string) {
   try {
+    await requireAdminSession();
     const dealer = await executeOperation('dealers', 'findOne', { id });
     return { success: true, data: dealer };
   } catch (error: any) {
@@ -119,6 +123,7 @@ export async function getDealerById(id: string) {
 
 export async function updateDealer(id: string, data: UpdateDealerData) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('dealers', 'updateOne', {
       documentId: id,
       ...data,
@@ -132,6 +137,7 @@ export async function updateDealer(id: string, data: UpdateDealerData) {
 
 export async function deleteDealer(id: string) {
   try {
+    await requireAdminSession();
     // Find all bills for this dealer
     const bills = await executeOperation('dealerBills', 'find', {
       dealerId: id,
@@ -172,6 +178,7 @@ export async function deleteDealer(id: string) {
 
 export async function toggleDealerStatus(id: string, isActive: boolean) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('dealers', 'updateOne', {
       documentId: id,
       isActive,

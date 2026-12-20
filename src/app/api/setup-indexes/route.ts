@@ -1,7 +1,11 @@
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiAdmin(req);
+  if (!auth.authorized) return auth.response;
+
   try {
     console.log('🚀 Starting database index creation...');
 

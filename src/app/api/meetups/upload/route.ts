@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
 import crypto from 'crypto';
+import { requireApiAdmin } from '@/lib/auth';
 
 // MongoDB connection
 if (!process.env.MONGODB_URI) {
@@ -52,6 +53,9 @@ const generateSignature = (
 };
 
 export async function POST(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     const formData = await request.formData();
     const files = formData.getAll('images') as File[];
@@ -154,6 +158,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await request.json();
     const { imageUrl, position, customPosition } = body;

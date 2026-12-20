@@ -8,19 +8,8 @@ const FloatingAIAssistant = dynamic(
     ssr: false,
     loading: () => (
       <div
-        style={{
-          position: 'fixed',
-          bottom: '24px',
-          right: '24px',
-          width: '56px',
-          height: '56px',
-          backgroundColor: 'var(--color-primary-600)',
-          borderRadius: '50%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-        }}
+        className='fixed bottom-6 right-6 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg'
+        aria-label='Loading AI Assistant'
       >
         🤖
       </div>
@@ -31,8 +20,8 @@ const FloatingAIAssistant = dynamic(
 export default function FloatingAIAssistantWrapper() {
   const pathname = usePathname();
 
-  // Hide AI assistant on landing page
-  if (pathname === '/') {
+  // Strictly restrict internal DB-connected AI assistant to authenticated dashboard routes
+  if (!pathname?.startsWith('/dashboard')) {
     return null;
   }
 

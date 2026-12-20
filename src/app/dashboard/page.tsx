@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import DashboardLayout from '@/layouts/dashboardLayout';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { FaEye, FaEyeSlash, FaLock } from 'react-icons/fa';
 import Button from '@/components/button';
+
+const DashboardLayout = dynamic(() => import('@/layouts/dashboardLayout'), {
+  ssr: false,
+});
 
 interface DashboardStats {
   totalProducts: number;
@@ -30,43 +34,62 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isMounted, setIsMounted] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(false);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [previousPathname, setPreviousPathname] = useState<string | null>(null);
+  const initialLockPromiseRef = useRef<Promise<unknown> | null>(null);
 
-  // Check authentication on mount and reload
+  // Always require password on every visit, route return, or page reload:
+  // revoke the server-side unlock cookie on mount, unmount, and pagehide.
   useEffect(() => {
-    // Clear authentication on every reload/initial load
-    localStorage.removeItem('dashboard_authenticated');
-    setIsAuthenticated(false);
-    setShowPasswordModal(true);
+    const revokeUnlockCookie = () =>
+      fetch('/api/dashboard-auth', {
+        method: 'DELETE',
+        cache: 'no-store',
+        keepalive: true,
+      }).catch(() => {});
+
+    initialLockPromiseRef.current = revokeUnlockCookie();
+
+    const handlePageHide = () => {
+      void revokeUnlockCookie();
+    };
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      void revokeUnlockCookie();
+    };
   }, []);
 
   useEffect(() => {
-    if (!isMounted || !isAuthenticated) {
+    if (!isUnlocked) {
       return;
     }
 
+    let active = true;
     const fetchDashboardData = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        const response = await fetch('/api/dashboard');
+        const response = await fetch('/api/dashboard', { cache: 'no-store' });
         const data = await response.json();
 
-        if (data.error) {
-          throw new Error(data.error);
+        if (!active) return;
+
+        if (!response.ok || data.error) {
+          throw new Error(data.error || 'Failed to fetch dashboard data');
         }
 
         setStats(data);
         setLoading(false);
-      } catch (error) {
+      } catch (err) {
+        if (!active) return;
         setError(
-          error instanceof Error
-            ? error.message
+          err instanceof Error
+            ? err.message
             : 'Failed to fetch dashboard data'
         );
         setLoading(false);
@@ -74,7 +97,10 @@ export default function DashboardPage() {
     };
 
     fetchDashboardData();
-  }, [isMounted, isAuthenticated]);
+    return () => {
+      active = false;
+    };
+  }, [isUnlocked]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +108,11 @@ export default function DashboardPage() {
     setAuthError('');
 
     try {
+      // Ensure the initial lock request finishes before issuing a new unlock cookie
+      if (initialLockPromiseRef.current) {
+        await initialLockPromiseRef.current;
+      }
+
       const response = await fetch('/api/dashboard-auth', {
         method: 'POST',
         headers: {
@@ -92,29 +123,27 @@ export default function DashboardPage() {
 
       const data = await response.json();
 
-      if (data.success) {
-        localStorage.setItem('dashboard_authenticated', 'true');
-        setIsAuthenticated(true);
-        setShowPasswordModal(false);
+      if (response.ok && data.success) {
+        setIsUnlocked(true);
         setPassword('');
       } else {
         setAuthError(data.error || 'Authentication failed');
       }
-    } catch (error) {
+    } catch {
       setAuthError('Network error. Please try again.');
     } finally {
       setAuthLoading(false);
     }
   };
 
-  if (showPasswordModal) {
+  if (!isUnlocked) {
     return (
-      <div className='flex min-h-screen items-center justify-center bg-secondary-50'>
+      <div className='flex min-h-screen items-center justify-center bg-secondary-50 px-4'>
         <div className='w-full max-w-md'>
           <div className='rounded-lg bg-white p-8 shadow-lg'>
             <div className='mb-8 text-center'>
               <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary-100'>
-                <FaLock className='h-8 w-8 text-primary-600' />
+                <FaLock className='h-8 w-8 text-primary-600' aria-hidden='true' />
               </div>
               <h1 className='mb-2 text-2xl font-bold text-secondary-900'>
                 Dashboard Access Required
@@ -141,11 +170,13 @@ export default function DashboardPage() {
                     className='w-full rounded-lg border border-secondary-300 px-4 py-3 pr-12 focus:border-primary-500 focus:ring-2 focus:ring-primary-500'
                     placeholder='Enter dashboard password'
                     disabled={authLoading}
+                    autoComplete='current-password'
                     required
                   />
                   <button
                     type='button'
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className='absolute right-3 top-1/2 -translate-y-1/2 transform text-secondary-400 hover:text-secondary-600'
                     disabled={authLoading}
                   >
@@ -159,7 +190,10 @@ export default function DashboardPage() {
               </div>
 
               {authError && (
-                <div className='bg-error-50 text-error-700 rounded-md p-3 text-sm'>
+                <div
+                  role='alert'
+                  className='rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700'
+                >
                   {authError}
                 </div>
               )}
@@ -178,11 +212,11 @@ export default function DashboardPage() {
     );
   }
 
-  if (!isAuthenticated || loading) {
+  if (loading) {
     return (
       <div className='flex min-h-screen items-center justify-center bg-secondary-50'>
         <div className='text-center'>
-          <div className='mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-primary-600'></div>
+          <div className='mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-primary-600' />
           <p className='text-secondary-600'>Loading dashboard...</p>
         </div>
       </div>
@@ -193,7 +227,7 @@ export default function DashboardPage() {
     return (
       <div className='flex min-h-screen items-center justify-center bg-secondary-50'>
         <div className='text-center'>
-          <p className='text-error-600 mb-4'>Error: {error}</p>
+          <p className='mb-4 text-red-600'>Error: {error}</p>
           <button
             onClick={() => window.location.reload()}
             className='rounded bg-primary-600 px-4 py-2 text-white hover:bg-primary-700'

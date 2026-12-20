@@ -1,4 +1,3 @@
-'use server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { executeOperation } from '@/app/libs/executeOperation';
 import { NextRequest, NextResponse } from 'next/server';

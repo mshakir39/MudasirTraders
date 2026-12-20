@@ -1,6 +1,7 @@
 'use server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
 
 import { cookies } from 'next/headers';
@@ -9,6 +10,7 @@ import { ROUTES } from '@/constants/routes';
 
 export async function getDashboardStats() {
   try {
+    await requireAdminSession();
     // Get total sales
     const sales = await executeOperation('sales', 'findAll');
     const totalSales = Array.isArray(sales)
@@ -101,6 +103,7 @@ export async function getDashboardStats() {
 
 export async function getChargingStats(startDate?: Date, endDate?: Date) {
   try {
+    await requireAdminSession();
     const sales = await executeOperation('sales', 'findAll');
     const invoices = await executeOperation('invoices', 'findAll');
 
@@ -190,6 +193,7 @@ export async function getChargingStats(startDate?: Date, endDate?: Date) {
 
 export async function getChargingTrend(startDate: Date, endDate: Date) {
   try {
+    await requireAdminSession();
     const sales = await executeOperation('sales', 'findAll');
 
     // Filter charging service invoices
@@ -235,6 +239,7 @@ export async function getChargingTrend(startDate: Date, endDate: Date) {
 
 export async function getSalesTrend(startDate: Date, endDate: Date) {
   try {
+    await requireAdminSession();
     const sales = await executeOperation('sales', 'find', {
       date: {
         $gte: startDate,
@@ -270,6 +275,7 @@ export async function getSalesTrend(startDate: Date, endDate: Date) {
 
 export async function getInventoryByBrand() {
   try {
+    await requireAdminSession();
     const stock = await executeOperation('stock', 'findAll');
 
     const inventoryByBrand = Array.isArray(stock)
@@ -297,22 +303,12 @@ export async function getInventoryByBrand() {
   }
 }
 
-export async function unlockDashboard() {
-  const cookieStore = await cookies();
-  cookieStore.set('dashboard-unlocked', 'true', {
-    path: '/',
-    maxAge: 60 * 30, // 30 minutes
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-  });
-  redirect('/');
-}
-
 export async function calculateProfitForDateRange(
   startDate: Date,
   endDate: Date
 ) {
   try {
+    await requireAdminSession();
     const { connectToMongoDB } = require('@/app/libs/connectToMongoDB');
     const db = await connectToMongoDB();
     if (!db) {
@@ -465,7 +461,8 @@ async function getHistoricalCost(
 }
 
 export async function lockDashboard() {
+  await requireAdminSession();
   const cookieStore = await cookies();
   cookieStore.delete('dashboard-unlocked');
-  redirect(ROUTES.DASHBOARD_PASSWORD);
+  redirect(ROUTES.DASHBOARD);
 }

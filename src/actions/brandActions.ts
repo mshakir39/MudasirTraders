@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 
 interface BrandData {
   brandName: string;
@@ -7,6 +8,7 @@ interface BrandData {
 
 export async function createBrand(data: BrandData) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('brands', 'insertOne', {
       brandName: data.brandName,
       createdAt: new Date(),
@@ -19,6 +21,7 @@ export async function createBrand(data: BrandData) {
 
 export async function updateBrand(id: string, data: Partial<BrandData>) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('brands', 'updateOne', {
       documentId: id,
       ...data,
@@ -31,6 +34,7 @@ export async function updateBrand(id: string, data: Partial<BrandData>) {
 
 export async function deleteBrand(id: string) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('brands', 'delete', {
       documentId: id,
     });
@@ -42,6 +46,7 @@ export async function deleteBrand(id: string) {
 
 export async function getBrands() {
   try {
+    await requireAdminSession();
     const brands = await executeOperation('brands', 'findAll');
     return { success: true, data: brands };
   } catch (error: any) {

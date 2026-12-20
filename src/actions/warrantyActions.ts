@@ -1,6 +1,7 @@
 'use server';
 
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 
 interface WarrantyData {
   productName: string;
@@ -33,6 +34,7 @@ export async function searchWarranty(
   warrantyCode: string
 ): Promise<WarrantySearchResult> {
   try {
+    await requireAdminSession();
     const trimmedWarrantyCode = warrantyCode.trim().toUpperCase();
 
     if (!trimmedWarrantyCode) {

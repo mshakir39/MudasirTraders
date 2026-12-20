@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import {
   CUSTOMERS_BATCH_SIZE,
   buildCustomersFilter,
@@ -15,6 +16,7 @@ interface CustomerData {
 
 export async function createCustomer(data: CustomerData) {
   try {
+    await requireAdminSession();
     // Check if customer with same phone number already exists
     const existingCustomer = await executeOperation('customers', 'findOne', {
       phoneNumber: data.phoneNumber,
@@ -55,6 +57,7 @@ export async function createCustomer(data: CustomerData) {
 
 export async function updateCustomer(id: string, data: Partial<CustomerData>) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('customers', 'updateOne', {
       documentId: id,
       ...data,
@@ -67,6 +70,7 @@ export async function updateCustomer(id: string, data: Partial<CustomerData>) {
 
 export async function deleteCustomer(id: string) {
   try {
+    await requireAdminSession();
     if (!id) {
       throw new Error('Customer ID is required');
     }
@@ -87,6 +91,7 @@ export async function deleteCustomer(id: string) {
 
 export async function getCustomers(customerType?: string) {
   try {
+    await requireAdminSession();
     const filter = buildCustomersFilter({ customerType });
     const result = (await executeOperation('customers', 'findPaginated', {
       filter,
@@ -109,6 +114,7 @@ export async function getCustomersPaginated(
   }
 ) {
   try {
+    await requireAdminSession();
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(Math.max(1, limit), 200);
     const filter = buildCustomersFilter(options);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 
 export async function GET(request: NextRequest) {
@@ -13,6 +14,11 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const isAdmin = url.searchParams.get('admin') === 'true';
 
+    if (isAdmin) {
+      const auth = await requireApiAdmin(request);
+      if (!auth.authorized) return auth.response;
+    }
+
     let reviews;
 
     if (isAdmin) {
@@ -22,17 +28,13 @@ export async function GET(request: NextRequest) {
         .find({})
         .sort({ createdAt: -1 })
         .toArray();
-
-      console.log('Admin fetched all reviews:', reviews.length);
     } else {
       // For public: fetch only approved reviews
       reviews = await db
         .collection('customer_reviews')
-        .find({ approved: { $ne: false } }) // approved is not false (includes undefined/null)
+        .find({ approved: { $ne: false } })
         .sort({ createdAt: -1 })
         .toArray();
-
-      console.log('Fetched approved reviews:', reviews, 'reviews');
     }
 
     // Convert MongoDB documents to our interface format
@@ -51,9 +53,13 @@ export async function GET(request: NextRequest) {
       rating: review.rating,
       text: review.text,
       createdAt: review.createdAt.toISOString(),
-      approved: review.approved,
-      ip_address: review.ip_address,
-      user_agent: review.user_agent,
+      ...(isAdmin
+        ? {
+            approved: review.approved,
+            ip_address: review.ip_address,
+            user_agent: review.user_agent,
+          }
+        : {}),
     }));
 
     return NextResponse.json({
@@ -83,6 +89,9 @@ export async function POST(request: NextRequest) {
     const { action, reviewId } = body;
 
     if (action && reviewId) {
+      const auth = await requireApiAdmin(request);
+      if (!auth.authorized) return auth.response;
+
       // Handle review management (approve/reject)
       if (action === 'approve') {
         const result = await db

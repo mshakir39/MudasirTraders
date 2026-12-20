@@ -1,6 +1,7 @@
 'use server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { ICategory, IBatterySeries } from '@/interfaces';
 
 interface ActionResponse<T> {
@@ -11,6 +12,7 @@ interface ActionResponse<T> {
 
 export async function getCategories(): Promise<ActionResponse<ICategory[]>> {
   try {
+    await requireAdminSession();
     const categories = await executeOperation('categories', 'findAll');
     return { success: true, data: Array.isArray(categories) ? categories : [] };
   } catch (error) {
@@ -27,6 +29,7 @@ export async function getCategory(
   id: string
 ): Promise<ActionResponse<ICategory>> {
   try {
+    await requireAdminSession();
     const category = await executeOperation('categories', 'findById', {
       _id: id,
     });
@@ -43,6 +46,7 @@ export async function getCategory(
 
 export async function getStoreDetail(): Promise<ActionResponse<any[]>> {
   try {
+    await requireAdminSession();
     const storeDetail = await executeOperation('storeDetail', 'findAll');
     return {
       success: true,
@@ -77,8 +81,8 @@ interface CategoryData {
 export async function createCategory(
   data: Partial<ICategory>
 ): Promise<ActionResponse<ICategory>> {
-  'use server';
   try {
+    await requireAdminSession();
     const result = await executeOperation('categories', 'insertOne', {
       ...data,
       createdAt: new Date(),
@@ -99,8 +103,8 @@ export async function updateCategory(
   id: string,
   data: Partial<ICategory>
 ): Promise<ActionResponse<ICategory>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history
@@ -175,8 +179,8 @@ export async function patchCategory(
   id: string,
   data: Partial<ICategory>
 ): Promise<ActionResponse<ICategory>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history
@@ -256,8 +260,8 @@ interface CategoryHistory extends ICategory {
 export async function getCategoryHistory(
   categoryId: string
 ): Promise<ActionResponse<CategoryHistory[]>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
     const db = await connectToMongoDB();
     if (!db) {
@@ -300,8 +304,8 @@ export async function revertCategoryToHistory(
   categoryId: string,
   historyEntryId: string
 ): Promise<ActionResponse<ICategory>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
     const db = await connectToMongoDB();
     if (!db) {
@@ -525,8 +529,8 @@ export async function appendSeriesToCategory(
   categoryId: string,
   newSeries: IBatterySeries[]
 ): Promise<ActionResponse<ICategory>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
     const db = await connectToMongoDB();
     if (!db) {
@@ -692,8 +696,8 @@ export async function appendSeriesToCategory(
 export async function deleteCategory(
   categoryId: string
 ): Promise<ActionResponse<void>> {
-  'use server';
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
     const db = await connectToMongoDB();
     if (!db) {

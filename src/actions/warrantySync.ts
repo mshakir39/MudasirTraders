@@ -1,5 +1,3 @@
-'use server';
-
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 
 interface WarrantyLookupRecord {

@@ -1,6 +1,7 @@
 'use server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { executeOperation } from '@/app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { ICategory, IBatterySeries } from '@/interfaces';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
 
@@ -38,6 +39,7 @@ interface StockHistoryEntry {
 
 export async function createStock(data: StockData) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('stock', 'insertStock', {
       brandName: data.brandName,
       seriesStock: [
@@ -57,6 +59,7 @@ export async function createStock(data: StockData) {
 
 export async function updateStock(data: StockData) {
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history
@@ -140,6 +143,7 @@ export async function updateStockQuantity(
   quantity: number
 ) {
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history
@@ -209,6 +213,7 @@ export async function updateStockAndSoldCount(
   quantity: number
 ) {
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history
@@ -274,6 +279,7 @@ export async function updateStockAndSoldCount(
 
 export async function getStock() {
   try {
+    await requireAdminSession();
     const stock = await executeOperation('stock', 'findAll');
     return { success: true, data: stock };
   } catch (error: any) {
@@ -283,6 +289,7 @@ export async function getStock() {
 
 export async function getStockHistory(brandName: string, series?: string) {
   try {
+    await requireAdminSession();
     console.log('🔍 getStockHistory called with:', { brandName, series });
 
     const { ObjectId } = require('mongodb');
@@ -334,6 +341,7 @@ export async function getStockHistory(brandName: string, series?: string) {
 
 export async function checkSeriesExistsInStock(field: string, value: string) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('stock', 'isSeriesExistInStock', {
       field,
       value,
@@ -346,6 +354,7 @@ export async function checkSeriesExistsInStock(field: string, value: string) {
 
 export async function deleteStock(brandName: string, series: string) {
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history before deletion
@@ -403,6 +412,7 @@ export async function deleteStock(brandName: string, series: string) {
 
 export async function deleteAllBrandStock(brandName: string) {
   try {
+    await requireAdminSession();
     const { ObjectId } = require('mongodb');
 
     // First save current state to history before deletion

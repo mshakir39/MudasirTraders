@@ -1,5 +1,6 @@
 'use server';
 import { executeOperation } from '../app/libs/executeOperation';
+import { requireAdminSession } from '@/lib/auth';
 import { IDealerBill, IBillPayment } from '../../interfaces';
 const { ObjectId } = require('mongodb');
 
@@ -27,6 +28,7 @@ interface AddPaymentData {
 
 export async function createDealerBill(data: CreateDealerBillData) {
   try {
+    await requireAdminSession();
     let remainingAmount = data.totalAmount;
     let isReplacement = false;
 
@@ -109,6 +111,7 @@ export async function createDealerBill(data: CreateDealerBillData) {
 
 export async function getDealerBills() {
   try {
+    await requireAdminSession();
     const bills = await executeOperation('dealerBills', 'findAll');
     return { success: true, data: bills };
   } catch (error: any) {
@@ -118,6 +121,7 @@ export async function getDealerBills() {
 
 export async function getDealerBillById(id: string) {
   try {
+    await requireAdminSession();
     const bill = await executeOperation('dealerBills', 'findOne', { id });
     return { success: true, data: bill };
   } catch (error: any) {
@@ -127,6 +131,7 @@ export async function getDealerBillById(id: string) {
 
 export async function addPaymentToBill(data: AddPaymentData) {
   try {
+    await requireAdminSession();
     // First get the current bill - query by _id as ObjectId
     const { ObjectId } = require('mongodb');
     const billResult = await executeOperation('dealerBills', 'findOne', {
@@ -183,6 +188,7 @@ export async function addPaymentToBill(data: AddPaymentData) {
 
 export async function deleteDealerBill(id: string) {
   try {
+    await requireAdminSession();
     const result = await executeOperation('dealerBills', 'delete', {
       documentId: id,
     });

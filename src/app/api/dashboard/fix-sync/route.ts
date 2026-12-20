@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
+import { requireApiAdmin } from '@/lib/auth';
 import { ObjectId } from 'mongodb';
 import logger from '@/utils/logger';
 
@@ -67,7 +68,10 @@ const normalizeSalesSeries = (brandName: string, series: string): string => {
 
 export const dynamic = 'force-dynamic';
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const auth = await requireApiAdmin(request);
+  if (!auth.authorized) return auth.response;
+
   try {
     const db = await connectToMongoDB();
 
