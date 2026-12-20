@@ -4,15 +4,15 @@
 'use client';
 
 import StockLayout from '@/layouts/stockLayout';
-import StockErrorBoundary from '@/components/stock/StockErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import { JotaiProvider } from '@/components/providers/InvoiceProvider';
 
 export default function StockClient() {
   return (
     <JotaiProvider>
-      <StockErrorBoundary>
+      <SectionErrorBoundary section='Stock'>
         <StockLayout categories={[]} />
-      </StockErrorBoundary>
+      </SectionErrorBoundary>
     </JotaiProvider>
   );
 }

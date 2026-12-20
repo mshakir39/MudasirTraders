@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { FaPlus, FaEye, FaTrash, FaMoneyBillWave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { GET, POST } from '@/utils/api';
-import { IDealerBill, IDealer } from '../../../../interfaces';
+import { IDealerBill, IDealer } from '@/interfaces';
 import Modal from '@/components/modal';
 import Button from '@/components/button';
 import Input from '@/components/customInput';

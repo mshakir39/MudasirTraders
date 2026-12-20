@@ -87,11 +87,11 @@ export function calculateInvoiceAmounts(
   // 6. Calculate remaining amount (deduct received amount and battery rate)
   const remainingAmount = totalAmount - receivedAmount - batteriesAmount;
 
-  // 7. Determine payment status
+  // 7. Determine payment status (account for both cash received and scrap battery trade-in)
   let paymentStatus: 'pending' | 'partial' | 'paid';
-  if (receivedAmount >= totalAmount) {
+  if (totalAmount > 0 && remainingAmount <= 0) {
     paymentStatus = 'paid';
-  } else if (receivedAmount > 0) {
+  } else if (receivedAmount > 0 || batteriesAmount > 0) {
     paymentStatus = 'partial';
   } else {
     paymentStatus = 'pending';
@@ -126,14 +126,6 @@ export function calculateNormalInvoiceAmounts(
   batteriesRate?: number,
   receivedAmount?: number
 ): InvoiceCalculationResult {
-  // Calculate products amount (exclude services and scrap batteries)
-  const productsAmount = products.reduce((sum, product) => {
-    if (product.isChargingService || product.isScrapBattery) {
-      return sum;
-    }
-    return sum + (product.totalPrice || 0);
-  }, 0);
-
   return calculateInvoiceAmounts({
     newProducts: products,
     batteriesRate,

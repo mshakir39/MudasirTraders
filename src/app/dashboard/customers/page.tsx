@@ -1,5 +1,5 @@
 import { getCustomersPaginated } from '@/actions/customerActions';
-import CustomersErrorBoundary from '@/components/customers/CustomersErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import CustomersPageClient from './CustomersPageClient';
 import { CUSTOMERS_BATCH_SIZE } from '@/lib/customersQuery';
 import { Metadata } from 'next';
@@ -54,11 +54,11 @@ export default async function CustomersPage() {
   const { customers, pagination } = await getCustomersPageData();
 
   return (
-    <CustomersErrorBoundary>
+    <SectionErrorBoundary section='Customers'>
       <CustomersPageClient
         initialCustomers={customers}
         initialPagination={pagination}
       />
-    </CustomersErrorBoundary>
+    </SectionErrorBoundary>
   );
 }

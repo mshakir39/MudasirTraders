@@ -28,25 +28,41 @@ export const stockAtom = atom<any[]>([]);
 export const stockLoadingAtom = atom<boolean>(false);
 export const stockErrorAtom = atom<string | null>(null);
 
-// Action atoms for categories
-export const fetchCategoriesAtom = atom(null, async (get, set) => {
-  set(categoriesLoadingAtom, true);
-  set(categoriesErrorAtom, null);
+// Deduplicate concurrent fetches for the same resource across mounted components
+const inFlightRequests = new Map<string, Promise<void>>();
 
-  try {
-    const response = await fetch('/api/categories');
-    const result = await response.json();
-    set(
-      categoriesAtom,
-      result.success && Array.isArray(result.data) ? result.data : []
-    );
-  } catch (error) {
-    console.error('Error fetching categories:', error);
-    set(categoriesErrorAtom, 'Failed to fetch categories');
-    set(categoriesAtom, []);
-  } finally {
-    set(categoriesLoadingAtom, false);
-  }
+function runDeduplicated(key: string, fn: () => Promise<void>): Promise<void> {
+  const existing = inFlightRequests.get(key);
+  if (existing) return existing;
+
+  const promise = fn().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
+// Action atoms for categories
+export const fetchCategoriesAtom = atom(null, async (_get, set) => {
+  return runDeduplicated('categories', async () => {
+    set(categoriesLoadingAtom, true);
+    set(categoriesErrorAtom, null);
+
+    try {
+      const response = await fetch('/api/categories');
+      const result = await response.json();
+      set(
+        categoriesAtom,
+        result.success && Array.isArray(result.data) ? result.data : []
+      );
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+      set(categoriesErrorAtom, 'Failed to fetch categories');
+      set(categoriesAtom, []);
+    } finally {
+      set(categoriesLoadingAtom, false);
+    }
+  });
 });
 
 export const setCategoriesAtom = atom(null, (get, set, categories: any[]) => {
@@ -54,97 +70,86 @@ export const setCategoriesAtom = atom(null, (get, set, categories: any[]) => {
 });
 
 // Action atoms for brands
-export const fetchBrandsAtom = atom(null, async (get, set) => {
-  set(brandsLoadingAtom, true);
-  set(brandsErrorAtom, null);
+export const fetchBrandsAtom = atom(null, async (_get, set) => {
+  return runDeduplicated('brands', async () => {
+    set(brandsLoadingAtom, true);
+    set(brandsErrorAtom, null);
 
-  try {
-    const response = await fetch('/api/brands');
-    const result = await response.json();
-    set(
-      brandsAtom,
-      result.success && Array.isArray(result.data) ? result.data : []
-    );
-  } catch (error) {
-    console.error('Error fetching brands:', error);
-    set(brandsErrorAtom, 'Failed to fetch brands');
-    set(brandsAtom, []);
-  } finally {
-    set(brandsLoadingAtom, false);
-  }
+    try {
+      const response = await fetch('/api/brands');
+      const result = await response.json();
+      set(
+        brandsAtom,
+        result.success && Array.isArray(result.data) ? result.data : []
+      );
+    } catch (error) {
+      console.error('Error fetching brands:', error);
+      set(brandsErrorAtom, 'Failed to fetch brands');
+      set(brandsAtom, []);
+    } finally {
+      set(brandsLoadingAtom, false);
+    }
+  });
 });
 
-export const setBrandsAtom = atom(null, (get, set, brands: any[]) => {
+export const setBrandsAtom = atom(null, (_get, set, brands: any[]) => {
   set(brandsAtom, brands);
 });
 
 // Action atoms for customers
-export const fetchCustomersAtom = atom(null, async (get, set) => {
-  set(customersLoadingAtom, true);
-  set(customersErrorAtom, null);
+export const fetchCustomersAtom = atom(null, async (_get, set) => {
+  return runDeduplicated('customers', async () => {
+    set(customersLoadingAtom, true);
+    set(customersErrorAtom, null);
 
-  try {
-    const response = await fetch('/api/customers?all=true');
-    const result = await response.json();
-    set(
-      customersAtom,
-      result.success && Array.isArray(result.data) ? result.data : []
-    );
-  } catch (error) {
-    console.error('Error fetching customers:', error);
-    set(customersErrorAtom, 'Failed to fetch customers');
-    set(customersAtom, []);
-  } finally {
-    set(customersLoadingAtom, false);
-  }
+    try {
+      const response = await fetch('/api/customers?all=true');
+      const result = await response.json();
+      set(
+        customersAtom,
+        result.success && Array.isArray(result.data) ? result.data : []
+      );
+    } catch (error) {
+      console.error('Error fetching customers:', error);
+      set(customersErrorAtom, 'Failed to fetch customers');
+      set(customersAtom, []);
+    } finally {
+      set(customersLoadingAtom, false);
+    }
+  });
 });
 
-export const setCustomersAtom = atom(null, (get, set, customers: any[]) => {
+export const setCustomersAtom = atom(null, (_get, set, customers: any[]) => {
   set(customersAtom, customers);
 });
 
-// Action atoms for sales
-export const fetchSalesAtom = atom(null, async (get, set) => {
-  set(salesLoadingAtom, true);
-  set(salesErrorAtom, null);
-
-  try {
-    // Add sales fetching logic when needed
-    set(salesAtom, []);
-  } catch (error) {
-    console.error('Error fetching sales:', error);
-    set(salesErrorAtom, 'Failed to fetch sales');
-    set(salesAtom, []);
-  } finally {
-    set(salesLoadingAtom, false);
-  }
-});
-
-export const setSalesAtom = atom(null, (get, set, sales: any[]) => {
+export const setSalesAtom = atom(null, (_get, set, sales: any[]) => {
   set(salesAtom, sales);
 });
 
 // Action atoms for stock
-export const fetchStockAtom = atom(null, async (get, set) => {
-  set(stockLoadingAtom, true);
-  set(stockErrorAtom, null);
+export const fetchStockAtom = atom(null, async (_get, set) => {
+  return runDeduplicated('stock', async () => {
+    set(stockLoadingAtom, true);
+    set(stockErrorAtom, null);
 
-  try {
-    const response = await fetch('/api/stock');
-    const result = await response.json();
-    const stockData =
-      result.success && Array.isArray(result.data) ? result.data : [];
-    set(stockAtom, stockData);
-  } catch (error) {
-    console.error('❌ Error fetching stock:', error);
-    set(stockErrorAtom, 'Failed to fetch stock');
-    set(stockAtom, []);
-  } finally {
-    set(stockLoadingAtom, false);
-  }
+    try {
+      const response = await fetch('/api/stock');
+      const result = await response.json();
+      const stockData =
+        result.success && Array.isArray(result.data) ? result.data : [];
+      set(stockAtom, stockData);
+    } catch (error) {
+      console.error('Error fetching stock:', error);
+      set(stockErrorAtom, 'Failed to fetch stock');
+      set(stockAtom, []);
+    } finally {
+      set(stockLoadingAtom, false);
+    }
+  });
 });
 
-export const setStockAtom = atom(null, (get, set, stock: any[]) => {
+export const setStockAtom = atom(null, (_get, set, stock: any[]) => {
   set(stockAtom, stock);
 });
 
@@ -154,9 +159,10 @@ export const invoicesLoadingAtom = atom<boolean>(false);
 export const invoicesErrorAtom = atom<string | null>(null);
 
 // Action atoms for invoices
-export const fetchInvoicesAtom = atom(null, async (get, set) => {
-  set(invoicesLoadingAtom, true);
-  set(invoicesErrorAtom, null);
+export const fetchInvoicesAtom = atom(null, async (_get, set) => {
+  return runDeduplicated('invoices', async () => {
+    set(invoicesLoadingAtom, true);
+    set(invoicesErrorAtom, null);
 
   try {
     const response = await fetch('/api/invoices');
@@ -266,9 +272,10 @@ export const fetchInvoicesAtom = atom(null, async (get, set) => {
       error instanceof Error ? error.message : 'Failed to fetch invoices'
     );
     set(invoicesAtom, []);
-  } finally {
-    set(invoicesLoadingAtom, false);
-  }
+    } finally {
+      set(invoicesLoadingAtom, false);
+    }
+  });
 });
 
 export const setInvoicesAtom = atom(null, (get, set, invoices: any[]) => {

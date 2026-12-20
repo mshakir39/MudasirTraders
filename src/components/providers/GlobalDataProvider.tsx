@@ -1,10 +1,11 @@
 // src/components/providers/GlobalDataProvider.tsx
-// Pre-loads all shared data at app level for optimal performance
+// Route-aware lazy pre-loader for shared dashboard catalog data
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
+import React, { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
   categoriesAtom,
   stockAtom,
@@ -14,69 +15,78 @@ import {
   fetchStockAtom,
   fetchBrandsAtom,
   fetchInvoicesAtom,
-  setCategoriesAtom,
-  setStockAtom,
-  setBrandsAtom,
-  setInvoicesAtom,
 } from '@/store/sharedAtoms';
 
 interface GlobalDataProviderProps {
   children: React.ReactNode;
 }
 
+// Routes that need catalog data (categories, stock, brands)
+const CATALOG_ROUTES = [
+  '/dashboard/invoices',
+  '/dashboard/stock',
+  '/dashboard/category',
+  '/dashboard/brands',
+  '/dashboard/claims',
+  '/dashboard/customers',
+];
+
+// Routes that actually need the full invoices list preloaded
+const INVOICES_ROUTES = ['/dashboard/invoices'];
+
 export const GlobalDataProvider: React.FC<GlobalDataProviderProps> = ({
   children,
 }) => {
-  const [isClient, setIsClient] = useState(false);
-  const [categories] = useAtom(categoriesAtom);
-  const [stock] = useAtom(stockAtom);
-  const [brands] = useAtom(brandsAtom);
-  const [invoices] = useAtom(invoicesAtom);
+  const pathname = usePathname() || '';
+  const categories = useAtomValue(categoriesAtom);
+  const stock = useAtomValue(stockAtom);
+  const brands = useAtomValue(brandsAtom);
+  const invoices = useAtomValue(invoicesAtom);
+
   const fetchCategories = useSetAtom(fetchCategoriesAtom);
   const fetchStock = useSetAtom(fetchStockAtom);
   const fetchBrands = useSetAtom(fetchBrandsAtom);
   const fetchInvoices = useSetAtom(fetchInvoicesAtom);
-  const [hasInitialized, setHasInitialized] = useState(false);
+
+  const fetchedCatalogRef = useRef(false);
+  const fetchedInvoicesRef = useRef(false);
 
   useEffect(() => {
-    setIsClient(true);
-  }, []);
+    const needsCatalog = CATALOG_ROUTES.some((route) =>
+      pathname.startsWith(route)
+    );
+    const needsInvoices = INVOICES_ROUTES.some((route) =>
+      pathname.startsWith(route)
+    );
 
-  useEffect(() => {
-    // Only fetch data on client-side after hydration and only once
-    if (!isClient || hasInitialized) return;
+    const tasks: Promise<void>[] = [];
 
-    // Check if data already exists before fetching
-    const hasData =
-      stock.length > 0 ||
-      categories.length > 0 ||
-      brands.length > 0 ||
-      invoices.length > 0;
-
-    if (hasData) {
-      setHasInitialized(true);
-      return;
+    if (needsCatalog && !fetchedCatalogRef.current) {
+      fetchedCatalogRef.current = true;
+      if (categories.length === 0) tasks.push(fetchCategories());
+      if (stock.length === 0) tasks.push(fetchStock());
+      if (brands.length === 0) tasks.push(fetchBrands());
     }
 
-    // Pre-load all shared data on dashboard initialization
-    const initializeData = async () => {
-      // Fetch all data in parallel for optimal performance
-      try {
-        await Promise.all([
-          fetchCategories(),
-          fetchStock(),
-          fetchBrands(),
-          fetchInvoices(),
-        ]);
-        setHasInitialized(true);
-      } catch (error) {
-        console.error('❌ Error loading global data:', error);
-        setHasInitialized(true);
-      }
-    };
+    if (needsInvoices && !fetchedInvoicesRef.current) {
+      fetchedInvoicesRef.current = true;
+      if (invoices.length === 0) tasks.push(fetchInvoices());
+    }
 
-    initializeData();
-  }, [isClient, hasInitialized]);
+    if (tasks.length > 0) {
+      void Promise.allSettled(tasks);
+    }
+  }, [
+    pathname,
+    categories.length,
+    stock.length,
+    brands.length,
+    invoices.length,
+    fetchCategories,
+    fetchStock,
+    fetchBrands,
+    fetchInvoices,
+  ]);
 
   return <>{children}</>;
 };

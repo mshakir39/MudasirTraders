@@ -1,5 +1,4 @@
 import CategoryClient from './CategoryClient';
-import CategoryErrorBoundary from '@/components/category/CategoryErrorBoundary';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -11,9 +10,5 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default function Categories() {
-  return (
-    <CategoryErrorBoundary>
-      <CategoryClient />
-    </CategoryErrorBoundary>
-  );
+  return <CategoryClient />;
 }

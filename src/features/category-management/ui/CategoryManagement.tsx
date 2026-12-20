@@ -23,7 +23,7 @@ import {
 import { useCategoryActions } from '@/features/category-management/lib/useCategoryActions';
 import { CategoryTable } from '@/features/category-management/shared/ui/components/CategoryTable';
 import { BatteryList } from '@/features/category-management';
-import { revalidatePathAction } from '../../../../actions/revalidatePath';
+import { revalidatePathAction } from '@/actions/revalidatePathCustom';
 import { IBatterySeries, IBrand, ICategory } from '@/interfaces';
 import PdfUploadModal from '@/features/category-management/shared/ui/components/PdfUploadModal';
 import Modal from '@/components/modal';

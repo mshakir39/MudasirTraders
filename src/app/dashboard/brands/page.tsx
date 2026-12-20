@@ -1,5 +1,5 @@
 import { BrandManagement } from '@/features/brand-management';
-import BrandsErrorBoundary from '@/components/brands/BrandsErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import { Metadata } from 'next';
 import { JotaiProvider } from '@/components/providers/InvoiceProvider';
 
@@ -16,9 +16,9 @@ export const revalidate = 0;
 export default async function Brands() {
   return (
     <JotaiProvider>
-      <BrandsErrorBoundary>
+      <SectionErrorBoundary section='Brands'>
         <BrandManagement />
-      </BrandsErrorBoundary>
+      </SectionErrorBoundary>
     </JotaiProvider>
   );
 }

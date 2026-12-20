@@ -1,7 +1,14 @@
 import { executeOperation } from '@/app/libs/executeOperation';
+import { connectToMongoDB } from '@/app/libs/connectToMongoDB';
 import { InvoiceDataUtil } from '@/utils/invoiceDataUtil';
 import { generateInvoiceNumber } from '@/actions/invoiceActions';
 import { requireApiAdmin } from '@/lib/auth';
+import {
+  acquireIdempotencyLock,
+  buildInvoiceIdempotencyKey,
+  completeIdempotencyLock,
+  releaseIdempotencyLock,
+} from '@/lib/idempotency';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -79,19 +86,38 @@ export async function POST(req: NextRequest) {
   if (!auth.authorized) return auth.response;
 
   const formData = await req.json();
-  const requestId =
-    req.headers.get('x-idempotency-key') ||
-    formData.idempotencyKey ||
-    `${formData.customerName || ''}-${formData.customerContactNumber || ''}-${JSON.stringify(formData.productDetail || [])}`;
+  const requestId = buildInvoiceIdempotencyKey(
+    req.headers.get('x-idempotency-key'),
+    formData.idempotencyKey,
+    formData
+  );
 
-  if (processingInvoices.has(requestId)) {
-    return NextResponse.json(
-      { error: 'Invoice is already being processed. Please wait.' },
-      { status: 409 }
-    );
+  const db = await connectToMongoDB();
+  let lockAcquired = false;
+
+  if (db) {
+    const lock = await acquireIdempotencyLock(db, requestId, 60);
+    if (!lock.acquired) {
+      if (lock.completed && lock.responsePayload) {
+        return NextResponse.json(lock.responsePayload);
+      }
+      return NextResponse.json(
+        { error: 'Invoice is already being processed. Please wait.' },
+        { status: 409 }
+      );
+    }
+    lockAcquired = true;
+  } else {
+    if (processingInvoices.has(requestId)) {
+      return NextResponse.json(
+        { error: 'Invoice is already being processed. Please wait.' },
+        { status: 409 }
+      );
+    }
+    processingInvoices.add(requestId);
   }
 
-  processingInvoices.add(requestId);
+  let succeeded = false;
 
   try {
     // 🔍 SMART INVOICE LOGIC: Check for pending invoices first
@@ -179,13 +205,18 @@ export async function POST(req: NextRequest) {
 
         if (result.success) {
           console.log('✅ Auto-consolidated invoice created successfully');
-          return NextResponse.json({
+          const consolidatedPayload = {
             message: 'Auto-consolidated invoice created successfully',
             invoice: result.data?.newInvoice,
             consolidatedFrom: consolidationData.pendingInvoiceIds,
             previousAmounts: consolidationData.previousAmounts,
             isConsolidated: true,
-          });
+          };
+          if (db && lockAcquired) {
+            await completeIdempotencyLock(db, requestId, consolidatedPayload);
+          }
+          succeeded = true;
+          return NextResponse.json(consolidatedPayload);
         } else {
           console.log('❌ Auto-consolidation failed:', result.error);
           return NextResponse.json(
@@ -1305,15 +1336,24 @@ export async function POST(req: NextRequest) {
 
     console.log('✅ Stock cache revalidated');
 
-    return NextResponse.json({
+    const responsePayload = {
       message: 'Invoice created successfully',
       customerId: customerId,
-    });
+    };
+
+    if (db && lockAcquired) {
+      await completeIdempotencyLock(db, requestId, responsePayload);
+    }
+    succeeded = true;
+
+    return NextResponse.json(responsePayload);
   } catch (err: any) {
     console.error('❌ Error creating invoice:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   } finally {
-    // Remove from processing set
+    if (db && lockAcquired && !succeeded) {
+      await releaseIdempotencyLock(db, requestId).catch(() => {});
+    }
     processingInvoices.delete(requestId);
   }
 }

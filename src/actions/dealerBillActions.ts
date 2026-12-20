@@ -1,7 +1,7 @@
 'use server';
 import { executeOperation } from '../app/libs/executeOperation';
 import { requireAdminSession } from '@/lib/auth';
-import { IDealerBill, IBillPayment } from '../../interfaces';
+import { IDealerBill, IBillPayment } from '@/interfaces';
 const { ObjectId } = require('mongodb');
 
 interface CreateDealerBillData {

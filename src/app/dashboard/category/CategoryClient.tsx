@@ -4,15 +4,15 @@
 'use client';
 
 import { CategoryManagement } from '@/features/category-management';
-import CategoryErrorBoundary from '@/components/category/CategoryErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import { JotaiProvider } from '@/components/providers/InvoiceProvider';
 
 export default function CategoryClient() {
   return (
     <JotaiProvider>
-      <CategoryErrorBoundary>
+      <SectionErrorBoundary section='Categories'>
         <CategoryManagement />
-      </CategoryErrorBoundary>
+      </SectionErrorBoundary>
     </JotaiProvider>
   );
 }

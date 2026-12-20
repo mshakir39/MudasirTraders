@@ -10,6 +10,19 @@ import { InvoiceGridActions } from './grid/InvoiceGridActions';
 import InvoiceStatusBadge from './InvoiceStatusBadge';
 import Table from '@/components/table';
 import { formatCurrency } from '@/utils/formatters';
+import {
+  getInvoiceWarrantySummary,
+  InvoiceWarrantySummary,
+  WarrantyStatus,
+} from '../../shared/warrantyRemainingUtils';
+
+const WARRANTY_BADGE_CLASSES: Record<WarrantyStatus, string> = {
+  active: 'bg-green-100 text-green-800',
+  expiring_soon: 'bg-amber-100 text-amber-800',
+  expired: 'bg-red-100 text-red-700',
+  none: 'bg-gray-100 text-gray-500',
+  voided: 'text-gray-400',
+};
 
 interface InvoiceDataTableProps {
   invoices: Invoice[];
@@ -36,6 +49,22 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
   className = '',
   pendingPartialTotal = 0,
 }) => {
+  // Memoize warranty summaries per invoice list so sorting, searching, and cell rendering stay fast
+  const warrantySummaryMap = useMemo(() => {
+    const now = new Date();
+    const map = new WeakMap<Invoice, InvoiceWarrantySummary>();
+    for (const invoice of invoices) {
+      map.set(invoice, getInvoiceWarrantySummary(invoice, now));
+    }
+    return map;
+  }, [invoices]);
+
+  const getWarrantySummary = React.useCallback(
+    (invoice: Invoice): InvoiceWarrantySummary =>
+      warrantySummaryMap.get(invoice) ?? getInvoiceWarrantySummary(invoice),
+    [warrantySummaryMap]
+  );
+
   const columns = useMemo<ColumnDef<Invoice>[]>(
     () => [
       {
@@ -119,6 +148,41 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
               {remainingCount > 0 && (
                 <div className='mt-1 text-xs text-gray-500'>
                   +{remainingCount} more product{remainingCount > 1 ? 's' : ''}
+                </div>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'warrantyRemaining',
+        header: 'Warranty',
+        accessorFn: (invoice) => getWarrantySummary(invoice).sortDays,
+        sortUndefined: 'last',
+        cell: ({ row }) => {
+          const summary = getWarrantySummary(row.original);
+
+          if (summary.status === 'voided') {
+            return (
+              <span
+                className={WARRANTY_BADGE_CLASSES.voided}
+                title={summary.tooltip}
+              >
+                {summary.primaryLabel}
+              </span>
+            );
+          }
+
+          return (
+            <div className='whitespace-nowrap' title={summary.tooltip}>
+              <span
+                className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${WARRANTY_BADGE_CLASSES[summary.status]}`}
+              >
+                {summary.primaryLabel}
+              </span>
+              {summary.secondaryLabel && (
+                <div className='mt-0.5 text-xs text-gray-500'>
+                  {summary.secondaryLabel}
                 </div>
               )}
             </div>
@@ -293,12 +357,20 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
         },
       },
     ],
-    [onPreview, onEditInvoice, onAddPayment, onDeleteInvoice]
+    [
+      onPreview,
+      onEditInvoice,
+      onAddPayment,
+      onDeleteInvoice,
+      onPreviewReplacement,
+      getWarrantySummary,
+    ]
   );
 
   // Enhanced search text for better filtering
   const extraGlobalSearchText = useMemo(
     () => (invoice: Invoice) => {
+      const warrantySummary = getWarrantySummary(invoice);
       const parts = [
         invoice.invoiceNo,
         invoice.customerName,
@@ -309,6 +381,13 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
         invoice.remainingAmount?.toString(),
         invoice.batteriesRate?.toString(),
         ...(invoice.paymentMethod || []),
+        warrantySummary.primaryLabel,
+        warrantySummary.secondaryLabel,
+        ...(invoice.products || []).flatMap((p: any) => [
+          p.brandName,
+          p.series,
+          p.warrentyCode,
+        ]),
       ];
 
       // Add payment details to search
@@ -321,7 +400,7 @@ export const InvoiceDataTable: React.FC<InvoiceDataTableProps> = ({
 
       return parts.filter(Boolean).join(' ');
     },
-    []
+    [getWarrantySummary]
   );
 
   return (

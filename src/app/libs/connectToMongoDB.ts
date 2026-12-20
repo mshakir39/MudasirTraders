@@ -1,5 +1,5 @@
 // lib/connectToMongoDB.ts
-import { Db, MongoClient } from 'mongodb';
+import { ClientSession, Db, MongoClient } from 'mongodb';
 
 // ============================================================
 // Config
@@ -87,6 +87,57 @@ export async function connectToMongoDB(): Promise<Db | null> {
   })();
 
   return global._mongoConnecting;
+}
+
+export async function getMongoClient(): Promise<MongoClient | null> {
+  await connectToMongoDB();
+  return global._mongoClient ?? null;
+}
+
+function isStandaloneTransactionUnsupported(error: unknown): boolean {
+  const err = error as { code?: number; codeName?: string; message?: string };
+  if (!err) return false;
+  if (err.code === 20 || err.codeName === 'IllegalOperation') return true;
+  const msg = String(err.message || '');
+  return (
+    msg.includes('Transaction numbers are only allowed on a replica set') ||
+    msg.includes('replica set member or mongos')
+  );
+}
+
+/**
+ * Executes a callback inside a MongoDB multi-document transaction on replica sets / Atlas.
+ * Falls back to a non-transactional execution only if connected to a standalone MongoDB server
+ * that does not support transactions.
+ */
+export async function withMongoTransaction<T>(
+  work: (db: Db, session?: ClientSession) => Promise<T>
+): Promise<T> {
+  const db = await connectToMongoDB();
+  const client = global._mongoClient;
+
+  if (!db || !client) {
+    throw new Error('Failed to connect to MongoDB');
+  }
+
+  const session = client.startSession();
+  try {
+    let result!: T;
+    await session.withTransaction(async () => {
+      result = await work(db, session);
+    });
+    return result;
+  } catch (error) {
+    if (isStandaloneTransactionUnsupported(error)) {
+      console.warn(
+        'MongoDB standalone server detected; running operation without multi-document transaction.'
+      );
+      return work(db, undefined);
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
 }
 
 // ============================================================

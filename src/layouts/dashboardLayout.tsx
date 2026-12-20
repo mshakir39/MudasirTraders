@@ -6,8 +6,6 @@ import React, {
   useRef,
   useCallback,
   useTransition,
-  useOptimistic,
-  useActionState,
 } from 'react';
 import { usePathname } from 'next/navigation';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -78,42 +76,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-
-  // React 19: Optimistic state for dashboard stats
-  const [optimisticStats, addOptimisticStats] = useOptimistic(
-    initialStats || null,
-    (state: any, action: any) => {
-      if (action.type === 'update') {
-        return { ...state, ...action.data };
-      }
-      return state;
-    }
-  );
-
-  // React 19: useActionState for date range filtering
-  const [filterState, filterAction, isFilterPending] = useActionState(
-    async (prevState: any, formData: FormData) => {
-      const startDate = formData.get('startDate') as string;
-      const endDate = formData.get('endDate') as string;
-
-      // Add optimistic update
-      addOptimisticStats({
-        type: 'update',
-        data: { isFiltering: true },
-      });
-
-      // Simulate API call (replace with actual API call)
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      return {
-        success: true,
-        startDate,
-        endDate,
-        message: 'Dashboard data filtered successfully',
-      };
-    },
-    null
-  );
 
   const handleLockDashboard = () => {
     startTransition(() => {

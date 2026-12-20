@@ -1,4 +1,7 @@
-import { IDropdownOption } from '../../interfaces';
+export interface IDropdownOption {
+  label: string;
+  value: any;
+}
 
 export interface IBrand {
   id?: string;
@@ -94,6 +97,7 @@ export interface StockLayoutProps {
 export interface IDealer {
   id?: string;
   dealerName: string;
+  name?: string; // Legacy alias used in dealer-bills UI and dealerActions
   contactPerson?: string;
   phone?: string;
   email?: string;
@@ -113,6 +117,9 @@ export interface IDealer {
   availableAdvance?: number;
 
   // Historical summary
+  totalBills?: number;
+  totalPaid?: number;
+  totalOutstanding?: number;
   totalBillsCount?: number;
   totalPaidAllTime?: number;
   lastPaymentDate?: string;

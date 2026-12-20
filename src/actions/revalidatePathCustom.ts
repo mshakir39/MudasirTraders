@@ -7,3 +7,8 @@ export async function revalidatePathCustom(path: string) {
   await requireAdminSession();
   revalidatePath(path);
 }
+
+export async function revalidatePathAction(path: string) {
+  await requireAdminSession();
+  revalidatePath(path);
+}

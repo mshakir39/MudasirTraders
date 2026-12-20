@@ -309,36 +309,19 @@ export async function GET(request: NextRequest) {
       Math.min(revStartMs, topStartMs, trendStartMs) - DAY
     );
     const dateFields = ['date', 'createdDate', 'saleDate', 'createdAt'];
-    const inWindowExpr = (field: string) => ({
-      $let: {
-        vars: {
-          d: {
-            $convert: {
-              input: `$${field}`,
-              to: 'date',
-              onError: 'ERR',
-              onNull: null,
-            },
-          },
-        },
-        in: {
-          $or: [
-            { $eq: ['$$d', 'ERR'] }, // unparsable in Mongo: keep, JS decides
-            {
-              $and: [
-                { $eq: [{ $type: '$$d' }, 'date'] },
-                ...(anyAllTime ? [] : [{ $gte: ['$$d', loDate] }]),
-                { $lte: ['$$d', hiDate] },
-              ],
-            },
-          ],
-        },
-      },
-    });
-    const salesPrefilter = {
-      $expr: { $or: dateFields.map(inWindowExpr) },
-    };
+    const loIso = loDate.toISOString();
+    const hiIso = hiDate.toISOString();
 
+    // Index-friendly range filter (avoids unindexed $expr/$convert full scans).
+    // Covers both BSON Date and ISO string values across legacy date fields.
+    const salesPrefilter = anyAllTime
+      ? {}
+      : {
+          $or: dateFields.flatMap((field) => [
+            { [field]: { $gte: loDate, $lte: hiDate } },
+            { [field]: { $gte: loIso, $lte: hiIso } },
+          ]),
+        };
 
     // Fetch collections with targeted projections for high performance
     const [
@@ -348,8 +331,36 @@ export async function GET(request: NextRequest) {
       customerCount,
       stockHistoryDocs,
     ] = await Promise.all([
-      db.collection('stock').find().toArray(),
-      db.collection('sales').find(salesPrefilter).toArray(),
+      db
+        .collection('stock')
+        .find({}, { projection: { brandName: 1, seriesStock: 1 } })
+        .toArray(),
+      db
+        .collection('sales')
+        .find(salesPrefilter, {
+          projection: {
+            date: 1,
+            createdDate: 1,
+            saleDate: 1,
+            createdAt: 1,
+            products: 1,
+            totalAmount: 1,
+            totalProfit: 1,
+            totalCost: 1,
+            isChargingService: 1,
+            isScrapBattery: 1,
+            brandName: 1,
+            series: 1,
+            quantity: 1,
+            productPrice: 1,
+            unitPrice: 1,
+            totalPrice: 1,
+            profit: 1,
+            costPrice: 1,
+            batteryDetails: 1,
+          },
+        })
+        .toArray(),
       db
         .collection('invoices')
         .find(

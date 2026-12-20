@@ -1,8 +1,7 @@
 'use server';
 import { executeOperation } from '@/app/libs/executeOperation';
 import { requireAdminSession } from '@/lib/auth';
-import { IDealer } from '../../interfaces';
-import { IDealerBill } from '../../interfaces';
+import { IDealer, IDealerBill } from '@/interfaces';
 
 // Helper function to delete image from Cloudinary
 async function deleteCloudinaryImage(imageUrl: string) {

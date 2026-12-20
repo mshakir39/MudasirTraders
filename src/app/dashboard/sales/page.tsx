@@ -1,5 +1,5 @@
 import { getSalesPaginated, getSalesCustomerNames } from '@/actions/salesActions';
-import SalesErrorBoundary from '@/components/sales/SalesErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import SalesManagementPage from '@/views/SalesManagementPage';
 import { getDefaultSalesDateRange, SALES_BATCH_SIZE } from '@/lib/salesQuery';
 import { Metadata } from 'next';
@@ -81,13 +81,13 @@ export default async function SalesPage() {
     await getSalesPageData();
 
   return (
-    <SalesErrorBoundary>
+    <SectionErrorBoundary section='Sales'>
       <SalesManagementPage
         initialSales={sales}
         initialPagination={pagination}
         initialSummary={summary}
         customerNames={customerNames}
       />
-    </SalesErrorBoundary>
+    </SectionErrorBoundary>
   );
 }

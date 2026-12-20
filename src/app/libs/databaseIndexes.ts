@@ -43,6 +43,9 @@ export async function createDatabaseIndexes() {
     await Promise.all([
       db.collection('sales').createIndex({ invoiceId: 1 }, { unique: true }),
       db.collection('sales').createIndex({ date: -1 }),
+      db.collection('sales').createIndex({ createdDate: -1 }),
+      db.collection('sales').createIndex({ saleDate: -1 }),
+      db.collection('sales').createIndex({ createdAt: -1 }),
       db.collection('sales').createIndex({ customerName: 1 }),
       db.collection('sales').createIndex({ 'products.brandName': 1 }),
       db.collection('sales').createIndex({ 'products.series': 1 }),
@@ -112,6 +115,11 @@ export async function createDatabaseIndexes() {
       db.collection('archivedInvoices').createIndex({ deletedAt: -1 }),
       db.collection('archivedInvoices').createIndex({ originalId: 1 }),
     ]);
+
+    // Distributed idempotency keys (auto-cleaned via TTL)
+    await db
+      .collection('idempotencyKeys')
+      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
     console.log('✅ Database indexes created successfully');
 

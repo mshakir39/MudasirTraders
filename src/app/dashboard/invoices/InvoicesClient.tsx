@@ -3,15 +3,15 @@
 
 'use client';
 
-import InvoiceErrorBoundary from '../../../components/invoices/InvoiceErrorBoundary';
+import SectionErrorBoundary from '@/components/SectionErrorBoundary';
 import InvoiceManagementPage from '@/views/InvoiceManagementPage';
 
 export default function InvoicesClient() {
   return (
-    <InvoiceErrorBoundary>
+    <SectionErrorBoundary section='Invoices'>
       <InvoiceManagementPage
         initialInvoices={[]} // Empty initial data - will use global state
       />
-    </InvoiceErrorBoundary>
+    </SectionErrorBoundary>
   );
 }

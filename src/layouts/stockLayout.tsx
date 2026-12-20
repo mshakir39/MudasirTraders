@@ -7,7 +7,7 @@ import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { useAtom, useSetAtom } from 'jotai';
 import Button from '@/components/button';
 
-import { revalidatePathAction } from '../../actions/revalidatePath';
+import { revalidatePathAction } from '@/actions/revalidatePathCustom';
 import {
   EditData,
   FormStockData,
