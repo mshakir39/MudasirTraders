@@ -27,10 +27,20 @@ class ThermalPrinter {
     // Create the receipt content
     const receiptContent = this.createReceiptContent(data);
 
-    // Create a new window for printing
-    const printWindow = window.open('', '_blank');
+    // Print in a hidden frame so invoice printing does not open a new tab.
+    const printFrame = document.createElement('iframe');
+    printFrame.title = `Print invoice ${data.invoiceNo}`;
+    printFrame.setAttribute('aria-hidden', 'true');
+    printFrame.style.position = 'fixed';
+    printFrame.style.width = '0';
+    printFrame.style.height = '0';
+    printFrame.style.border = '0';
+    document.body.appendChild(printFrame);
+
+    const printWindow = printFrame.contentWindow;
     if (!printWindow) {
-      throw new Error('Popup blocked. Please allow popups for this site.');
+      printFrame.remove();
+      throw new Error('Could not open the invoice print frame.');
     }
 
     // Write the HTML content with thermal printer styling
@@ -116,9 +126,10 @@ ${receiptContent}
 
     // Simple print - no loops, no complex logic
     setTimeout(() => {
+      printWindow.focus();
       printWindow.print();
       setTimeout(() => {
-        printWindow.close();
+        printFrame.remove();
       }, 1000);
     }, 500);
   }
