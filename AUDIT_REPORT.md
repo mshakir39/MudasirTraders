@@ -4,6 +4,8 @@
 **Stack:** Next.js 16.3.1 (App Router), React 19.2.4, TypeScript 5.9, Tailwind CSS 3.4, MongoDB 6.21, NextAuth v4, Jotai, TanStack Table/Virtual, Recharts, Swiper, Cloudinary, OpenRouter AI  
 **Scale:** ~564 source files under `src/`, ~40+ API routes, ~16 dashboard routes, public SEO landing page, public invoice viewer, thermal printer integration, and AI assistant.
 
+> **Revalidation note (2026-12-20):** This report was initially written before the security, UX/performance, and Phase 3 commits now on `main`. Some original findings have since changed; see the current-state addendum at the end. The worktree also has uncommitted invoice-table/export changes, so findings explicitly labelled *worktree* are not yet part of `HEAD`.
+
 ---
 
 ## Executive Summary & Scorecard
@@ -242,3 +244,44 @@ Currently the app maintains **two parallel architectures** simultaneously:
 1. Implement **Scrap Stock** ledger (`/dashboard/scrapStock`) and **Price List** generator (`/dashboard/priceList`).
 2. Add RBAC (`owner` vs. `staff`), audit log collection, expense tracking (true net profit), and CSV/Excel exports.
 3. Add barcode/QR input for warranty codes and 1-click WhatsApp payment reminders.
+
+---
+
+## 8. Current-State Revalidation & Additional Findings (2026-12-20)
+
+This addendum checks the report against the current `main` plus the present uncommitted worktree. It supersedes blanket claims below only where it names concrete verification. The original report remains useful as historical context, but its scorecard and some counts/statuses are not a description of the current branch.
+
+### 8.1 Previously reported items now addressed or materially improved
+
+- **Authentication hardening is no longer absent.** `src/lib/auth.ts` now provides `getAdminSession`, `requireAdminSession`, and `requireApiAdmin`; the current source has explicit `requireApiAdmin` calls in 16 API route files (23 call sites), and action-level guards exist. The old statement that *no* API route or Server Action checks authentication is stale. This is not proof that every route has correct authorization: public routes, nested routes, and indirect action calls still need route-by-route access tests.
+- **The missing `/auth/error` page, client-only dashboard gate, and exposed session-token endpoint findings have changed.** `/auth/error/page.tsx` exists, dashboard authentication was rewritten, and `src/app/api/auth/getSessionToken/route.ts` is absent. The dashboard lock and OAuth flow still need end-to-end verification; source presence alone does not prove the deployed behavior.
+- **Several UX/performance findings were addressed in the UX/performance commit:** claims search now debounces and aborts stale requests; the landing route was split to isolate its client interaction; the dashboard sidebar/modal and invoice-page metadata were changed; and the custom vendor chunk override was removed. The old report text should not be read as saying these exact defects are still present.
+- **Test coverage has grown.** Current Jest run: **9 suites and 42 tests passed**. Cypress currently contains no E2E spec files, so there is still no automated browser-flow coverage for invoice, payment, claims, or stock workflows.
+- **The FSD cleanup reduced some duplication, but did not resolve oversized modules.** Current source inventory: 383 files and about 60,854 TypeScript/TSX lines. Remaining large files include `src/app/api/invoice/route.ts` (1,788 lines), `src/features/category-management/shared/ui/components/PdfUploadModal.tsx` (1,682), `src/app/api/dashboard/route.ts` (1,069), `src/actions/invoiceActions.ts` (1,052), `src/app/dashboard/meetups/page.tsx` (817), `src/features/invoice-management/ui/InvoiceManagement.tsx` (739), and `src/components/table.tsx` (709). The duplicate root `src/components/PdfUploadModal.tsx` has been removed, but the remaining modal is still a high-cost maintenance/testing boundary.
+
+### 8.2 Current verification blockers
+
+1. **[Resolved in worktree] TypeScript nullable DB errors.** `invoiceQueryService.ts` now checks the nullable `connectToMongoDB()` result before accessing collections. `pnpm exec tsc --noEmit` passes after this change.
+2. **[Partially resolved] The lint command/config now work, but the repo-wide lint gate is red.** Added a Next.js 16 flat ESLint config and changed `pnpm lint` to `eslint .`. The current full run reports **45 errors and 15 warnings**, mostly existing `any`, React-effect, and unused-code issues across the repository. Linting the changed/new feature files reports no errors except two in `stockLayout.tsx`; both also occur on the committed `HEAD` version and are pre-existing. Do not suppress the repo-wide rules just to make the command green; address the baseline findings incrementally.
+3. **[Resolved in worktree] Invoice export/filter ceiling no longer silently truncates.** The query reads one record beyond its 50,000-row processing limit, then rejects the request with HTTP 422 and the UI tells the user to narrow the filters. The computed in-memory path is still limited to 50,000 records and can be expensive near that ceiling; large-scale support would need paged/streamed computation and a performance test.
+4. **[Resolved in worktree] Customer export no longer substitutes loaded rows after API failure.** `CustomerManagement.tsx` now requires a successful response with a customer array and uses the existing error toast otherwise. No partial fallback is reported as a complete export.
+5. **[Medium — worktree] Price List and Scrap Stock routes were deleted rather than implemented.** The current diff removes both `page.tsx` files, so `/dashboard/priceList` and `/dashboard/scrapStock` become unavailable/404. The audit’s product-gap recommendation was to implement these modules. Keep a route-level “not implemented” experience if the pages are intentionally deferred; deletion should not be treated as resolving the gap.
+
+### 8.3 Additional UI/UX, performance, and maintainability gaps
+
+- **No consistent user-facing loading/error/empty contract across data tables.** The shared `Table` now supports server pagination, but its loading message is hard-coded and only shown when the current rows are empty. When a new request is loading while previous rows remain, users can see stale rows without an obvious pending state. Several data-fetching screens also implement independent status/toast behavior. Standardize the table’s accessible loading, failed, empty, and retry states without changing financial semantics.
+- **Invoice list query behavior needs broader server-level tests.** A boundary test now covers the 50,000-row processing limit, but the invoice UI also adds search, filters, sorting, paging, and export across separate Mongo and in-memory branches. Add tests for filter combinations, unknown sort IDs, page clamping, legacy field variants, and result totals; add an API test proving authentication and no cross-user access. CSV utility tests do not cover these query behaviors.
+- **Invoice filter metadata may become an expensive global scan.** `getInvoiceFilterMetadata()` performs `distinct` over customer names and payment methods on the invoice collection at screen load. As invoice history grows, this repeatedly materializes all distinct values and can slow invoice startup. Cache or query this metadata through indexed/customer master data if measurements show it is costly; avoid adding another unbounded preload.
+- **The global catalog preload is still coarse-grained.** `GlobalDataProvider` no longer preloads invoices, which is an improvement, but visiting any route in `CATALOG_ROUTES` loads categories, stock, and brands together. Routes that need only one or two datasets still pay for all three, and the one-shot `fetchedCatalogRef` does not retry failed initial fetches. Split route requirements or expose retry/error state if profiling confirms this is a meaningful delay.
+- **Large client components remain difficult to render and test incrementally.** `InvoiceManagement`, `Table`, `stockLayout`, claims, and meetup pages remain large stateful modules. Extract only cohesive data-query/state units and reusable table state; avoid splitting by arbitrary line count or another broad FSD migration.
+- **The repository has no browser-level performance or UX regression checks.** Jest passes, but there are no Cypress specs. Add a small set of high-value flows (invoice search/filter/pagination/export, invoice creation/payment, customer export, stock update) and verify smaller viewport/table overflow, keyboard operation, loading/error states, and stale-request behavior.
+- **Source hygiene remains measurable debt, not a blanket justification for rewrites.** A repository scan found 298 lines containing `console.log`/`debug`/`info` calls and 845 lines matching `any`/`as any`-style patterns under `src`. These are search counts, not verified bug counts. Prioritize user-data-bearing logs and hot-path/API boundaries first; do not mechanically replace every `any` or console call without domain context.
+- **The current work adds a direct Zod dependency without using it.** No Zod imports were found under `src`; either add concrete validation schemas at the relevant API boundary or remove the unused dependency in a separately reviewed dependency change.
+
+### 8.4 Verification performed for this addendum
+
+- `pnpm test --runInBand`: passed, 9 suites / 42 tests.
+- `pnpm exec tsc --noEmit`: passed after adding explicit nullable MongoDB connection checks in the invoice query service.
+- `pnpm lint`: runs through the new ESLint flat config, but fails repo-wide with 45 errors / 15 warnings. The changed-feature lint run has two errors in `stockLayout.tsx` that are also present in committed `HEAD`; the other changed/new files lint with zero errors (two existing warnings).
+- Prettier check: passed for the config, API route, shared table, invoice customer section, and new query/CSV utility files. Other warned files already differed from Prettier at `HEAD`; they were not mass-reformatted to avoid unrelated churn.
+- Inspected current source inventory, route/auth helper usage, relevant changed invoice/customer/table/provider files, and the active worktree diff. No production deployment or browser/device verification was performed.
