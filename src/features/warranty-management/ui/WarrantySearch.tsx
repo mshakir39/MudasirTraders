@@ -351,14 +351,28 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Search Form */}
-      <form action={searchAction} className='relative flex flex-wrap gap-4'>
-        <div className='relative flex-1' ref={dropdownRef}>
+      <form
+        action={searchAction}
+        className='relative grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-end'
+      >
+        <div
+          className='relative col-span-2 min-w-0 md:col-span-1'
+          ref={dropdownRef}
+        >
+          <label
+            htmlFor='warranty-code'
+            className='mb-2 block text-sm font-semibold text-slate-700'
+          >
+            Warranty or serial code
+          </label>
           <SearchInput
+            id='warranty-code'
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder='Enter warranty code(s) - supports multiple codes separated by comma or space'
+            placeholder='e.g. ABC-1234567'
             name='warrantyCode'
             disabled={isPending || isScanning || isReviewingCodes}
+            inputClassName='pr-3'
             autoComplete='off'
           />
           {/* Autocomplete Dropdown */}
@@ -384,10 +398,11 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
         <Button
           type='submit'
           variant='fill'
-          text={isPending ? 'Searching...' : 'Search'}
+          text={isPending ? 'Searching...' : 'Check warranty'}
           icon={<FaSearch />}
           isPending={isPending}
           disabled={isPending || isScanning || isReviewingCodes}
+          className='col-span-2 h-12 w-full rounded-xl md:col-span-1 md:min-w-36'
         />
         <input
           ref={imageInputRef}
@@ -403,6 +418,7 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
           text='Camera'
           icon={<FaCamera />}
           disabled={isPending || isScanning || isReviewingCodes}
+          className='h-12 min-w-0 w-full whitespace-nowrap rounded-xl border-slate-200 px-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 sm:px-4 sm:text-sm'
           onClick={() => {
             if (!navigator.mediaDevices?.getUserMedia) {
               toast.error(
@@ -417,9 +433,10 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
         <Button
           type='button'
           variant='outline'
-          text='Upload image'
+          text='Upload'
           icon={<FaImage />}
           disabled={isPending || isScanning || isReviewingCodes}
+          className='h-12 min-w-0 w-full whitespace-nowrap rounded-xl border-slate-200 px-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 sm:px-4 sm:text-sm'
           onClick={() => imageInputRef.current?.click()}
         />
       </form>
@@ -429,8 +446,8 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
         <p role='status'>Checking every suggested warranty code…</p>
       )}
       {scannedLines.length > 0 && (
-        <div className='space-y-3 rounded-lg border border-secondary-200 p-4'>
-          <p className='text-sm text-secondary-600'>
+        <div className='space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5'>
+          <p className='text-sm leading-6 text-slate-600'>
             Suggested codes are checked automatically. You can still select or
             correct a code and search manually. OCR processing: {scanTime} ms
             (excludes upload).
@@ -443,6 +460,7 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
                 variant='outline'
                 text={code}
                 disabled={isPending || isScanning || isReviewingCodes}
+                className='min-h-10 rounded-xl border-slate-200 bg-white font-mono text-xs shadow-sm sm:text-sm'
                 onClick={() => {
                   setSearchTerm(code);
                   setShowSuggestions(false);
@@ -455,10 +473,10 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
               {scannedCodeReviews.map((review) => (
                 <section
                   key={review.code}
-                  className='space-y-2 rounded-md border border-secondary-200 p-3'
+                  className='space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4'
                 >
                   <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <h3 className='font-semibold text-secondary-900'>
+                    <h3 className='break-all font-mono text-sm font-semibold text-slate-900 sm:text-base'>
                       {review.code}
                     </h3>
                     <span
@@ -486,10 +504,10 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
             </div>
           )}
           <details>
-            <summary className='cursor-pointer text-sm'>
+            <summary className='cursor-pointer text-sm font-semibold text-slate-600'>
               All detected text
             </summary>
-            <pre className='mt-2 whitespace-pre-wrap break-words text-sm'>
+            <pre className='mt-3 whitespace-pre-wrap break-words rounded-xl bg-white p-3 text-sm text-slate-700'>
               {scannedLines.map((line) => line.text).join('\n')}
             </pre>
           </details>
@@ -550,6 +568,7 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
         searches={optimisticSearches}
         onChipClick={handleQuickSearch}
         onClearAll={clearSearchHistory}
+        className='mt-5 border-slate-100'
       />
     </div>
   );

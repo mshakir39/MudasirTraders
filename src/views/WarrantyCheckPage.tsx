@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FaShieldAlt } from 'react-icons/fa';
+import { FaBolt, FaLock, FaShieldAlt } from 'react-icons/fa';
 import { WarrantySearch, WarrantyInfo } from '@/features/warranty-management';
 import WarrantyDetailsWrapper from '@/components/warranty/WarrantyDetailsWrapper';
 // import WarrantyErrorBoundary from '@/components/warranty/WarrantyErrorBoundary'; // Temporarily disabled due to SWC error
@@ -20,42 +20,80 @@ export default function WarrantyCheckPage() {
   };
 
   return (
-    // <WarrantyErrorBoundary>
-    <div className='container mx-auto p-0 py-6 md:p-6'>
-      <div className='mx-auto max-w-4xl'>
-        {/* Header Section */}
-        <div className='mb-8 text-center'>
-          <div className='mb-4 flex items-center justify-center'>
-            <FaShieldAlt
-              className='mr-3 text-4xl'
-              style={{ color: '#4287f5' }}
-            />
-            <h1 className='text-2xl font-bold text-secondary-900'>
-              Battery Warranty Check
-            </h1>
+    <div className='mx-auto w-full max-w-6xl pb-8'>
+      <section className='relative isolate mb-6 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-slate-950 via-blue-950 to-blue-700 px-5 py-7 text-white shadow-xl shadow-blue-950/15 sm:mb-8 sm:rounded-[2rem] sm:px-8 sm:py-9 lg:px-10'>
+        <div
+          aria-hidden='true'
+          className='absolute -right-16 -top-24 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl'
+        />
+        <div
+          aria-hidden='true'
+          className='absolute -bottom-28 right-1/4 h-52 w-52 rounded-full bg-cyan-300/10 blur-3xl'
+        />
+        <div className='relative max-w-3xl'>
+          <div className='mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-blue-100 backdrop-blur'>
+            <FaShieldAlt aria-hidden='true' />
+            Warranty care
           </div>
-          <p className='text-secondary-600'>
-            Enter your warranty code to check the status of your battery
-            warranty
+          <h1 className='text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl'>
+            Your battery warranty,
+            <span className='block text-blue-200'>made simple.</span>
+          </h1>
+          <p className='mt-3 max-w-2xl text-sm leading-6 text-blue-100/85 sm:mt-4 sm:text-base sm:leading-7'>
+            Check coverage in seconds. Enter a warranty code or scan the card to
+            securely find your battery&apos;s details.
           </p>
+          <div className='mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-blue-100 sm:text-sm'>
+            <span className='inline-flex items-center gap-2'>
+              <FaBolt aria-hidden='true' className='text-amber-300' />
+              Fast code lookup
+            </span>
+            <span className='inline-flex items-center gap-2'>
+              <FaLock aria-hidden='true' className='text-emerald-300' />
+              Private and secure
+            </span>
+          </div>
         </div>
+      </section>
 
-        {/* Search Section */}
-        <div className='mb-8 rounded-lg border border-secondary-200 bg-white p-6 shadow-sm'>
+      <div className='grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] lg:items-start lg:gap-6'>
+        <section
+          aria-labelledby='warranty-search-title'
+          className='min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-slate-900/[0.04] sm:p-6 lg:p-7'
+        >
+          <div className='mb-5 flex items-start gap-3 sm:mb-6'>
+            <div className='flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-lg text-blue-700 ring-1 ring-blue-100 sm:h-12 sm:w-12'>
+              <FaShieldAlt aria-hidden='true' />
+            </div>
+            <div className='min-w-0 pt-0.5'>
+              <h2
+                id='warranty-search-title'
+                className='text-lg font-bold tracking-tight text-slate-900 sm:text-xl'
+              >
+                Check your coverage
+              </h2>
+              <p className='mt-1 text-sm leading-5 text-slate-500'>
+                Search by code, or scan a warranty card.
+              </p>
+            </div>
+          </div>
           <WarrantySearch onSearchResult={handleSearchResult} />
-        </div>
+        </section>
 
-        {/* Information Section (shown when no search result) */}
-        {!warrantyData && !isPending && <WarrantyInfo />}
+        {!warrantyData && !isPending && (
+          <aside className='min-w-0 lg:sticky lg:top-6'>
+            <WarrantyInfo />
+          </aside>
+        )}
+      </div>
 
-        {/* Warranty Details */}
-        {warrantyData && (warrantyData.success || warrantyData.warranty) && (
+      {warrantyData && (warrantyData.success || warrantyData.warranty) && (
+        <section className='mt-6 sm:mt-8' aria-label='Warranty search result'>
           <WarrantyDetailsWrapper
             warranty={warrantyData.data || warrantyData}
           />
-        )}
-      </div>
+        </section>
+      )}
     </div>
-    // </WarrantyErrorBoundary>
   );
 }
