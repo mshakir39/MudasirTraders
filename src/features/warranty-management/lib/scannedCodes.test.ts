@@ -17,4 +17,26 @@ describe('scanned warranty codes', () => {
     ]);
     expect(getScannedCodes([{ text: 'WARRANTY CARD' }])).toEqual([]);
   });
+
+  it('checks common joined and separated forms of split OCR fragments', () => {
+    const codes = getScannedCodes([
+      { text: 'Warranty Code: Abjasbkjb 987' },
+    ]);
+
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'ABJASBKJB987',
+        'ABJASBKJB 987',
+        'ABJASBKJB-987',
+        'ABJASBKJB_987',
+        'ABJASBKJB/987',
+        '987',
+      ])
+    );
+    expect(codes).not.toContain('CODEABJASBKJB987');
+  });
+
+  it('does not rewrite codes that already contain explicit separators', () => {
+    expect(getScannedCodes([{ text: 'OSK-123456' }])).toEqual(['OSK-123456']);
+  });
 });
