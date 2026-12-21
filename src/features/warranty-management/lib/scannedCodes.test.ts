@@ -20,9 +20,16 @@ describe('scanned warranty codes', () => {
 
   it('checks common joined and separated forms of split OCR fragments', () => {
     const codes = getScannedCodes([
-      { text: 'Warranty Code: Abjasbkjb 987' },
+      { text: 'Warranty No: Abjasbkjb 987' },
     ]);
 
+    expect(codes.slice(0, 5)).toEqual([
+      'ABJASBKJB987',
+      'ABJASBKJB 987',
+      'ABJASBKJB-987',
+      'ABJASBKJB_987',
+      'ABJASBKJB/987',
+    ]);
     expect(codes).toEqual(
       expect.arrayContaining([
         'ABJASBKJB987',
