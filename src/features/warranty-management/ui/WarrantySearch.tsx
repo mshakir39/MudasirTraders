@@ -497,41 +497,50 @@ export const WarrantySearch: React.FC<WarrantySearchProps> = ({
       )}
 
       {cameraOpen && (
-        <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4'>
-          <div className='w-full max-w-lg rounded-lg bg-white p-4 shadow-xl'>
-            <h2 className='mb-3 text-lg font-semibold'>
+        <div
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby='camera-title'
+          className='fixed inset-0 z-[100] h-[100dvh] w-screen overflow-hidden bg-black'
+        >
+          {!cameraError && (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className='absolute inset-0 h-full w-full object-cover'
+            />
+          )}
+          <header className='absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 to-transparent px-4 pb-8 pt-[calc(env(safe-area-inset-top)+1rem)] text-white'>
+            <h2 id='camera-title' className='text-lg font-semibold'>
               Capture warranty card
             </h2>
-            {cameraError ? (
-              <p role='alert' className='mb-4 text-sm text-red-600'>
-                {cameraError}
-              </p>
-            ) : (
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className='max-h-[60vh] w-full rounded bg-black object-contain'
-              />
-            )}
-            <div className='mt-4 flex justify-end gap-3'>
+          </header>
+          {cameraError && (
+            <p
+              role='alert'
+              className='absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-white'
+            >
+              {cameraError}
+            </p>
+          )}
+          <div className='absolute inset-x-0 bottom-0 z-10 flex justify-center gap-3 bg-gradient-to-t from-black/75 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-12'>
+            <Button
+              type='button'
+              variant='outline'
+              text='Cancel'
+              onClick={() => setCameraOpen(false)}
+            />
+            {!cameraError && (
               <Button
                 type='button'
-                variant='outline'
-                text='Cancel'
-                onClick={() => setCameraOpen(false)}
+                variant='fill'
+                text='Capture and scan'
+                icon={<FaCamera />}
+                onClick={capturePhoto}
               />
-              {!cameraError && (
-                <Button
-                  type='button'
-                  variant='fill'
-                  text='Capture and scan'
-                  icon={<FaCamera />}
-                  onClick={capturePhoto}
-                />
-              )}
-            </div>
+            )}
           </div>
         </div>
       )}
