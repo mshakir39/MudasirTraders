@@ -47,7 +47,10 @@ export const StatsGrid: React.FC<StatsGridProps> = ({
       : 0;
 
   return (
-    <div className='mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5'>
+    <section
+      aria-label='Business performance metrics'
+      className='grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5'
+    >
       <StatsCard
         title='Inventory Value'
         value={`Rs ${Math.round(stats.totalInventoryValue).toLocaleString('en-PK')}`}
@@ -62,8 +65,8 @@ export const StatsGrid: React.FC<StatsGridProps> = ({
         value={`Rs ${stats.totalRevenue.toLocaleString('en-PK')}`}
         subtitle={`${stats.totalSales} sales • ${formatDateRange(revenueDateRange)}`}
         icon={<MdTrendingUp className='h-6 w-6' style={{ color: '#059669' }} />}
-        iconBgColor='bg-success-50'
-        iconColor='text-success-800'
+        iconBgColor='bg-emerald-50'
+        iconColor='text-emerald-700'
         isLoading={isLoading}
       />
 
@@ -113,6 +116,6 @@ export const StatsGrid: React.FC<StatsGridProps> = ({
         iconBgColor='bg-primary-50'
         iconColor='text-primary-800'
       />
-    </div>
+    </section>
   );
 };

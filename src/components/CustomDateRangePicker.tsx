@@ -374,11 +374,13 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
       ref={containerRef}
     >
       <div
-        className='inline-flex cursor-pointer items-center gap-2 rounded-md border border-secondary-200 bg-white px-3 py-1.5 text-sm transition-colors hover:bg-secondary-50'
+        className='inline-flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50'
         onClick={toggleDropdown}
       >
-        <IoCalendarOutline className='h-4 w-4 text-secondary-500' />
-        <span className='text-sm text-secondary-600'>{displayValue}</span>
+        <IoCalendarOutline className='h-4 w-4 shrink-0 text-blue-600' />
+        <span className='min-w-0 flex-1 truncate text-left text-xs font-medium text-slate-700 sm:text-sm'>
+          {displayValue}
+        </span>
         {isLoading && (
           <span className='inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-600 border-t-transparent' />
         )}

@@ -427,30 +427,41 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   };
 
   return (
-    <div className='min-h-screen p-0 py-6 md:p-6'>
+    <div className='mx-auto min-h-screen w-full max-w-[1600px] space-y-6 p-0'>
       <DashboardHeader onLock={handleLockDashboard} />
 
       <AlertsBanner alerts={stats.alerts} />
 
       {/* Quick Analytics Section */}
-      <div className='mb-8 rounded-xl   bg-white p-4 shadow-sm'>
-        <h3 className='mb-4 text-lg font-semibold text-secondary-900'>
-          Quick Analytics
-        </h3>
-        <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+      <section className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5'>
+        <div className='mb-4'>
+          <h2 className='text-base font-bold tracking-tight text-slate-900'>
+            Explore analytics
+          </h2>
+          <p className='mt-1 text-xs text-slate-500'>
+            Open a focused view of your store performance.
+          </p>
+        </div>
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
           <Link
             href='/dashboard/charging-analytics'
             className={`flex items-center gap-2 rounded-lg border border-secondary-300 px-4 py-3 transition-colors ${
               pathname === '/dashboard/charging-analytics'
                 ? 'bg-accent-100 text-accent-800'
                 : 'bg-accent-50 text-accent-700 hover:bg-accent-100'
-            }`}
+            } group min-h-[76px] rounded-2xl border-slate-200 p-4 shadow-sm hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md`}
           >
-            <MdElectricalServices
-              className='h-5 w-5'
-              style={{ color: '#0ea5e9' }}
-            />
-            <span className='font-medium'>Charging Analytics</span>
+            <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700'>
+              <MdElectricalServices className='h-6 w-6' aria-hidden='true' />
+            </span>
+            <span className='min-w-0'>
+              <span className='block font-semibold text-slate-900'>
+                Charging analytics
+              </span>
+              <span className='mt-1 block text-xs text-slate-500'>
+                Review charging activity and trends
+              </span>
+            </span>
           </Link>
           <Link
             href='/dashboard'
@@ -458,13 +469,22 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               pathname === '/dashboard'
                 ? 'bg-primary-100 text-primary-800'
                 : 'bg-primary-50 text-primary-700 hover:bg-primary-100'
-            }`}
+            } group min-h-[76px] rounded-2xl border-slate-200 p-4 shadow-sm hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md`}
           >
-            <MdDashboard className='h-5 w-5' style={{ color: '#4287f5' }} />
-            <span className='font-medium'>Main Dashboard</span>
+            <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700'>
+              <MdDashboard className='h-6 w-6' aria-hidden='true' />
+            </span>
+            <span className='min-w-0'>
+              <span className='block font-semibold text-slate-900'>
+                Main dashboard
+              </span>
+              <span className='mt-1 block text-xs text-slate-500'>
+                Return to your business overview
+              </span>
+            </span>
           </Link>
         </div>
-      </div>
+      </section>
 
       <DateRangeControls
         revenueDateRange={revenueDateRange}
@@ -487,7 +507,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       />
 
       {/* Charts Section */}
-      <div className='mb-8 grid grid-cols-1 gap-6 lg:min-h-[500px] lg:grid-cols-2'>
+      <div className='grid grid-cols-1 gap-4 lg:min-h-[500px] lg:grid-cols-2 lg:gap-5'>
         <TopSellingProducts
           products={stats.topSellingProducts}
           dateRange={topProductsDateRange}
@@ -502,7 +522,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       </div>
 
       {/* Inventory by Brand Chart */}
-      <div className='mb-8'>
+      <div>
         <InventoryByBrandChart data={chartData.inventoryByBrand} />
       </div>
     </div>

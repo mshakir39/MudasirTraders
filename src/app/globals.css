@@ -24,7 +24,7 @@
   }
 
   .bg-sidebar-gradient {
-    background: linear-gradient(135deg, #4287f5 0%, #021b3b 100%) !important;
+    background: linear-gradient(155deg, #0f172a 0%, #142e57 58%, #1d4ed8 100%) !important;
   }
 }
 
@@ -33,7 +33,7 @@
 #desktop-sidebar,
 #mobile-sidebar,
 div[id='sidebar'] {
-  background: linear-gradient(135deg, #4287f5 0%, #021b3b 100%) !important;
+  background: linear-gradient(155deg, #0f172a 0%, #142e57 58%, #1d4ed8 100%) !important;
 }
 
 /* Force sidebar icons white */
@@ -43,7 +43,7 @@ div[id='sidebar'] {
 
 /* Sidebar hover state */
 .sidebarItem:hover {
-  background: rgba(255, 255, 255, 0.15) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
 }
 
 input[type='number']::-webkit-inner-spin-button,

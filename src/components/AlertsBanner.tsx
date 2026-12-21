@@ -17,33 +17,30 @@ export const AlertsBanner: React.FC<AlertsBannerProps> = ({ alerts }) => {
 
   return (
     <div
-      className='mb-6 rounded-r-lg border-l-4 p-4'
-      style={{ borderLeftColor: '#0ea5e9', backgroundColor: '#f0f9ff' }}
+      role='status'
+      className='flex gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4 shadow-sm sm:items-start sm:p-5'
     >
-      <div className='flex items-center'>
-        <FaExclamationTriangle className='mr-3' style={{ color: '#0ea5e9' }} />
-        <div>
-          <h3 className='text-sm font-medium' style={{ color: '#075985' }}>
-            Attention Required
-          </h3>
-          <div className='mt-1 text-sm' style={{ color: '#0c4a6e' }}>
-            {alerts.lowStock > 0 && (
-              <span className='mr-4'>
-                • {alerts.lowStock} items low on stock
-              </span>
-            )}
-            {alerts.outOfStock > 0 && (
-              <span className='mr-4'>
-                • {alerts.outOfStock} items out of stock
-              </span>
-            )}
-            {alerts.pendingPayments > 0 && (
-              <span>
-                • Rs {alerts.pendingPayments.toLocaleString('en-PK')} pending
-                payments
-              </span>
-            )}
-          </div>
+      <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700'>
+        <FaExclamationTriangle aria-hidden='true' />
+      </div>
+      <div className='min-w-0'>
+        <h2 className='text-sm font-bold text-amber-950'>Attention needed</h2>
+        <div className='mt-2 flex flex-wrap gap-2 text-xs font-medium text-amber-900 sm:text-sm'>
+          {alerts.lowStock > 0 && (
+            <span className='rounded-full border border-amber-200 bg-white/80 px-3 py-1.5'>
+              {alerts.lowStock} low-stock items
+            </span>
+          )}
+          {alerts.outOfStock > 0 && (
+            <span className='rounded-full border border-rose-200 bg-white/80 px-3 py-1.5 text-rose-800'>
+              {alerts.outOfStock} out of stock
+            </span>
+          )}
+          {alerts.pendingPayments > 0 && (
+            <span className='rounded-full border border-amber-200 bg-white/80 px-3 py-1.5'>
+              Rs {alerts.pendingPayments.toLocaleString('en-PK')} pending
+            </span>
+          )}
         </div>
       </div>
     </div>

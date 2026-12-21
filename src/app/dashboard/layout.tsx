@@ -53,7 +53,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // 1. Render simple layout for Login/Password pages
   if (isExcludedPage) {
     return (
-      <div className='min-h-screen w-full'>
+      <div className='min-h-screen w-full bg-slate-50'>
         <ToastContainer />
         {children}
       </div>
@@ -66,7 +66,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // Prevent hydration mismatch by waiting for client mount
   if (!mounted) {
     return (
-      <div className='min-h-screen w-full'>
+      <div className='min-h-screen w-full bg-slate-50'>
         <ToastContainer />
         {children}
       </div>
@@ -74,13 +74,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
   }
 
   return (
-    <div className='min-h-screen w-full'>
+    <div className='min-h-screen w-full bg-slate-50'>
       {/* AuthStatus checks the session/cookies and updates parent state */}
       <AuthStatus onStatusChange={handleAuthStatusChange} />
 
       {shouldShowSidebar ? (
         // Layout: Sidebar + Main Content
-        <div className='flex min-h-screen w-full'>
+        <div className='flex min-h-screen w-full bg-slate-50'>
           <a
             href='#dashboard-main-content'
             className='sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-white focus:shadow-lg'
@@ -95,7 +95,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           />
           <main
             id='dashboard-main-content'
-            className={`flex-1 overflow-x-hidden p-4 transition-all duration-300 ${
+            className={`min-w-0 flex-1 overflow-x-hidden bg-slate-50 px-3 pb-8 pt-16 transition-all duration-300 sm:px-5 sm:pt-20 md:px-8 md:py-8 ${
               isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
             }`}
           >
@@ -105,7 +105,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
         </div>
       ) : (
         // Layout: Full width (e.g., if not unlocked or not signed in yet)
-        <div className='min-h-screen w-full'>
+        <div className='min-h-screen w-full bg-slate-50'>
           <ToastContainer />
           {children}
         </div>

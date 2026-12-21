@@ -6,26 +6,29 @@ interface DashboardHeaderProps {
 }
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onLock }) => (
-  <div className='mb-8 flex items-start justify-between'>
-    <div>
-      <h1 className='text-2xl font-semibold text-secondary-900'>Dashboard</h1>
-      <p className='mt-1 text-secondary-600'>
-        Welcome back! Here&apos;s what&apos;s happening with your store.
+  <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
+    <div className='min-w-0'>
+      <p className='mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary-700'>
+        Store overview
+      </p>
+      <h1 className='text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl'>
+        Dashboard
+      </h1>
+      <p className='mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base'>
+        Welcome back. Here&apos;s what&apos;s happening with your store today.
       </p>
     </div>
 
     {onLock && (
       <button
         onClick={onLock}
-        className='flex items-center gap-2 rounded-lg bg-sidebar-gradient px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:opacity-90'
-        style={{
-          background: 'linear-gradient(135deg, #4287f5 0%, #021b3b 100%)',
-        }}
+        className='inline-flex min-h-11 w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100'
         title='Lock Dashboard'
+        aria-label='Lock dashboard'
       >
-        <FaLock className='h-4 w-4' />
-        Lock Dashboard
+        <FaLock aria-hidden='true' className='h-4 w-4 text-slate-500' />
+        <span>Lock dashboard</span>
       </button>
     )}
-  </div>
+  </header>
 );

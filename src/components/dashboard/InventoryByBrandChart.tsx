@@ -22,10 +22,10 @@ interface InventoryByBrandChartProps {
 export const InventoryByBrandChart: React.FC<InventoryByBrandChartProps> = ({
   data,
 }) => (
-  <div className='rounded-xl  bg-white p-6 shadow-md'>
-    <h3 className='mb-4 text-lg font-semibold text-secondary-900'>
-      Inventory Value by Brand
-    </h3>
+  <section className='min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5'>
+    <h2 className='mb-4 text-base font-bold tracking-tight text-slate-900 sm:text-lg'>
+      Inventory value by brand
+    </h2>
     {data.length > 0 ? (
       <ResponsiveContainer width='100%' height={300}>
         <BarChart data={data}>
@@ -64,12 +64,12 @@ export const InventoryByBrandChart: React.FC<InventoryByBrandChartProps> = ({
         </BarChart>
       </ResponsiveContainer>
     ) : (
-      <div className='flex h-[300px] items-center justify-center text-secondary-500'>
+      <div className='flex h-[300px] items-center justify-center text-slate-500'>
         <div className='text-center'>
           <FaWarehouse className='mx-auto mb-2 h-12 w-12 text-secondary-300' />
           <p>No inventory data available</p>
         </div>
       </div>
     )}
-  </div>
+  </section>
 );

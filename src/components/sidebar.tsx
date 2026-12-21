@@ -43,9 +43,10 @@ interface NavigationItem {
 }
 
 const ACTIVE_STYLE: React.CSSProperties = {
-  background: 'rgba(255, 255, 255, 0.25)',
-  borderLeft: '4px solid white',
+  background: 'rgba(255, 255, 255, 0.14)',
+  borderLeft: '3px solid #93c5fd',
   color: 'white',
+  boxShadow: '0 8px 18px rgba(2, 6, 23, 0.16)',
 };
 
 const INACTIVE_STYLE: React.CSSProperties = {
@@ -301,8 +302,8 @@ const Sidebar = ({
   const sidebarContent = (
     <>
       {/* Mobile Header with Close Button */}
-      <div className='flex items-center justify-between p-4 md:hidden'>
-        <span className='text-lg font-semibold' style={{ color: 'white' }}>
+      <div className='flex items-center justify-between border-b border-white/10 px-4 py-4 md:hidden'>
+        <span className='truncate text-base font-semibold tracking-wide text-white'>
           {storeDetail?.storeName || 'Store'}
         </span>
         <button
@@ -339,7 +340,7 @@ const Sidebar = ({
           {/* Navigation Links */}
           <nav
             aria-label='Dashboard navigation'
-            className='flex flex-1 flex-col gap-1 overflow-y-auto pr-1'
+            className='flex flex-1 flex-col gap-1.5 overflow-y-auto pr-1'
           >
             {navigationItems.map((item: NavigationItem) => {
               const Icon = item.icon;
@@ -354,7 +355,7 @@ const Sidebar = ({
                   onClick={handleMobileLinkClick}
                   aria-current={item.active ? 'page' : undefined}
                   title={isCollapsed ? item.label : undefined}
-                  className='sidebarItem relative flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
+                  className='sidebarItem relative flex min-h-11 touch-manipulation items-center rounded-xl p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
                   style={item.active ? ACTIVE_STYLE : INACTIVE_STYLE}
                 >
                   <Icon
@@ -405,7 +406,7 @@ const Sidebar = ({
                 : 'Configure Store Details'
             }
             aria-label='Store settings'
-            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
+            className='sidebarItem flex min-h-11 touch-manipulation items-center rounded-xl p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
             style={INACTIVE_STYLE}
           >
             <IoMdSettings
@@ -443,7 +444,7 @@ const Sidebar = ({
               signOut({ callbackUrl: ROUTES.SIGNIN });
             }}
             aria-label='Log out'
-            className='sidebarItem flex touch-manipulation items-center rounded-lg p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
+            className='sidebarItem flex min-h-11 touch-manipulation items-center rounded-xl p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80'
             style={INACTIVE_STYLE}
           >
             <IoLogOut
@@ -485,7 +486,7 @@ const Sidebar = ({
         aria-label='Open navigation menu'
         aria-expanded={isMobileMenuOpen}
         aria-controls='mobile-sidebar'
-        className='fixed left-4 top-4 z-50 rounded-lg bg-sidebar-gradient p-2 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden'
+        className='fixed left-3 top-3 z-50 rounded-xl bg-sidebar-gradient p-3 shadow-lg shadow-slate-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden'
       >
         <RiMenuUnfoldLine
           className='h-6 w-6'
@@ -509,7 +510,7 @@ const Sidebar = ({
         aria-label='Sidebar navigation'
         className={`
           ${className || ''}
-          hidden h-svh bg-sidebar-gradient shadow-lg
+          hidden h-svh border-r border-white/10 bg-sidebar-gradient shadow-xl shadow-slate-950/20
           transition-all duration-300 ease-in-out md:fixed md:left-0 md:top-0 md:z-30 md:flex md:flex-col
           ${isCollapsed ? 'w-20' : 'w-64'}
           scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent
@@ -552,7 +553,7 @@ const Sidebar = ({
         aria-label='Mobile navigation'
         aria-hidden={!isMobileMenuOpen}
         className={`
-          fixed left-0 top-0 z-50 flex h-full w-80 max-w-[85vw] flex-col bg-sidebar-gradient shadow-lg transition-transform duration-300 ease-in-out md:hidden
+          fixed left-0 top-0 z-50 flex h-full w-80 max-w-[85vw] flex-col bg-sidebar-gradient shadow-2xl shadow-slate-950/30 transition-transform duration-300 ease-in-out md:hidden
           ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >

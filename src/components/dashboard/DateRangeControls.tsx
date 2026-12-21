@@ -34,53 +34,67 @@ export const DateRangeControls: React.FC<DateRangeControlsProps> = ({
   salesTrendLoading = false,
   isAllTimeLoading = false,
 }) => (
-  <div className='relative z-30 mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-4 shadow-md'>
-    <div className='flex flex-wrap items-center gap-4'>
-      <h3 className='text-lg font-semibold text-gray-900'>
-        Date Range Filters
-      </h3>
+  <section className='relative z-30 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5'>
+    <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
+      <div>
+        <h2 className='text-base font-bold tracking-tight text-slate-900'>
+          Date range filters
+        </h2>
+        <p className='mt-1 text-xs text-slate-500'>Choose a period for each view.</p>
+      </div>
       {onSetAllTime && (
         <button
           type='button'
           onClick={onSetAllTime}
           disabled={isAllTimeLoading}
-          className='flex items-center gap-2 rounded-md border border-primary-300 bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 transition-colors hover:bg-primary-100 disabled:opacity-60'
+          className='inline-flex min-h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-800 transition hover:bg-blue-100 disabled:cursor-wait disabled:opacity-60 sm:text-sm'
         >
-          <span>Overall All Time</span>
+          <span>Overall all time</span>
           {isAllTimeLoading && (
-            <span className='inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-600 border-t-transparent' />
+            <span
+              role='status'
+              aria-label='Loading all-time data'
+              className='inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-600 border-t-transparent'
+            />
           )}
         </button>
       )}
     </div>
-    <div className='flex flex-wrap items-center gap-6'>
-      <div className='flex items-center gap-3'>
-        <span className='text-sm font-medium text-gray-600'>
-          Sales & Profit Period:
+    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+      <div className='min-w-0 space-y-1.5'>
+        <span className='block text-xs font-semibold text-slate-500'>
+          Sales &amp; profit
         </span>
         <DateRangePicker
           onDateChange={onRevenueDateChange}
           initialDateRange={revenueDateRange}
+          className='!w-full'
           isLoading={revenueLoading}
         />
       </div>
-      <div className='flex items-center gap-3'>
-        <span className='text-sm font-medium text-gray-600'>Sales Trend:</span>
+      <div className='min-w-0 space-y-1.5'>
+        <span className='block text-xs font-semibold text-slate-500'>
+          Sales trend
+        </span>
         <DateRangePicker
           onDateChange={onSalesTrendDateChange}
           initialDateRange={salesTrendDateRange}
+          className='!w-full'
           isLoading={salesTrendLoading}
         />
       </div>
-      <div className='flex items-center gap-3'>
-        <span className='text-sm font-medium text-gray-600'>Top Products:</span>
+      <div className='min-w-0 space-y-1.5'>
+        <span className='block text-xs font-semibold text-slate-500'>
+          Top products
+        </span>
         <DateRangePicker
           onDateChange={onTopProductsDateChange}
           initialDateRange={topProductsDateRange}
           align='right'
+          className='!w-full'
           isLoading={topProductsLoading}
         />
       </div>
     </div>
-  </div>
+  </section>
 );

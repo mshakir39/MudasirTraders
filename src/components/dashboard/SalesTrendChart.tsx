@@ -144,18 +144,22 @@ export const SalesTrendChart: React.FC<SalesTrendChartProps> = ({
 
   return (
     <div
-      className={`flex h-full flex-col rounded-xl bg-white p-6 shadow-md transition-opacity duration-150 ${
+      className={`flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-opacity duration-150 sm:p-5 ${
         isLoading ? 'opacity-60' : 'opacity-100'
       }`}
     >
-      <div className='mb-4 flex items-center justify-between'>
-        <h3 className='flex items-center text-lg font-semibold text-secondary-900'>
-          <span>Sales Trend</span>
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+        <h2 className='flex items-center text-base font-bold tracking-tight text-slate-900 sm:text-lg'>
+          <span>Sales trend</span>
           {isLoading && (
-            <span className='ml-2 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-600 border-t-transparent' />
+            <span
+              role='status'
+              aria-label='Updating sales trend'
+              className='ml-2 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-600 border-t-transparent'
+            />
           )}
-        </h3>
-        <div className='text-sm text-secondary-500'>
+        </h2>
+        <div className='text-xs font-medium text-slate-500 sm:text-sm'>
           {formatDateRange(dateRange)}
         </div>
       </div>
@@ -225,7 +229,7 @@ export const SalesTrendChart: React.FC<SalesTrendChartProps> = ({
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className='flex flex-1 items-center justify-center text-secondary-500'>
+        <div className='flex flex-1 items-center justify-center text-slate-500'>
           <div className='text-center'>
             <FaShoppingCart className='mx-auto mb-2 h-12 w-12 text-primary-300' />
             <p>No sales data available for selected period</p>
