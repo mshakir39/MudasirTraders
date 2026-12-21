@@ -6,6 +6,7 @@ import Button from '@/components/button';
 import { toast } from 'react-toastify';
 import { FaShieldAlt, FaCarBattery, FaSearch } from 'react-icons/fa';
 import { normalizeSeriesForMatching } from '@/utils/seriesNormalization';
+import Dropdown from '@/components/dropdown';
 
 interface CreateClaimModalProps {
   isOpen: boolean;
@@ -288,8 +289,9 @@ export default function CreateClaimModal({
           <h4 className="text-sm font-bold text-red-600 mb-2 border-b pb-1">2. Faulty (Defective) Battery Returned</h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Brand Name *</label>
-              <select
+              <label htmlFor='claim-faulty-brand' className="block text-xs font-medium text-gray-700 mb-1">Brand Name *</label>
+              <Dropdown
+                id='claim-faulty-brand'
                 required
                 value={faultyBrand}
                 onChange={(e) => {
@@ -299,7 +301,6 @@ export default function CreateClaimModal({
                   setFaultySeries('');
                   setReplacementSeries('');
                 }}
-                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none"
               >
                 <option value="">Select Brand</option>
                 {uniqueBrands.map((b, idx) => (
@@ -307,11 +308,12 @@ export default function CreateClaimModal({
                     {b.brandName}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Model / Series *</label>
-              <select
+              <label htmlFor='claim-faulty-series' className="block text-xs font-medium text-gray-700 mb-1">Model / Series *</label>
+              <Dropdown
+                id='claim-faulty-series'
                 required
                 disabled={!faultyBrand}
                 value={faultySeries}
@@ -320,7 +322,6 @@ export default function CreateClaimModal({
                   setFaultySeries(val);
                   setReplacementSeries(val);
                 }}
-                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
               >
                 <option value="">Select Model</option>
                 {faultySeriesOptions.map((s: any, idx) => (
@@ -328,7 +329,7 @@ export default function CreateClaimModal({
                     {s.series}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">Old Battery Serial # *</label>
@@ -364,15 +365,15 @@ export default function CreateClaimModal({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Replacement Brand *</label>
-              <select
+              <label htmlFor='claim-replacement-brand' className="block text-xs font-medium text-gray-700 mb-1">Replacement Brand *</label>
+              <Dropdown
+                id='claim-replacement-brand'
                 required
                 value={replacementBrand}
                 onChange={(e) => {
                   setReplacementBrand(e.target.value);
                   setReplacementSeries('');
                 }}
-                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm bg-white focus:ring-1 focus:ring-green-500 focus:outline-none"
               >
                 <option value="">Select Brand</option>
                 {uniqueBrands.map((b, idx) => (
@@ -380,15 +381,15 @@ export default function CreateClaimModal({
                     {b.brandName}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Replacement Model / Series *</label>
-              <select
+              <label htmlFor='claim-replacement-series' className="block text-xs font-medium text-gray-700 mb-1">Replacement Model / Series *</label>
+              <Dropdown
+                id='claim-replacement-series'
                 required
                 value={replacementSeries}
                 onChange={(e) => setReplacementSeries(e.target.value)}
-                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm bg-white focus:ring-1 focus:ring-green-500 focus:outline-none"
               >
                 <option value="">Select Model</option>
                 {availableSeries.map((s: any, idx) => (
@@ -396,7 +397,7 @@ export default function CreateClaimModal({
                     {s.series} ({s.inStock || 0} in stock)
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">New Battery Serial # *</label>

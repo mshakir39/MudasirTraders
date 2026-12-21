@@ -26,13 +26,14 @@ export const CustomerTypeSelector: React.FC<CustomerTypeSelectorProps> = ({
 
   return (
     <div>
-      <label className='mb-1 block text-sm font-medium text-gray-700'>
+      <label htmlFor='invoice-customer-type' className='mb-1 block text-sm font-medium text-gray-700'>
         Customer Type
       </label>
       <Dropdown
+        id='invoice-customer-type'
         options={customerTypes}
         value={selectedOption || null}
-        onSelect={(option) => onChange(option.value)}
+        onSelect={(option) => onChange(String(option.value))}
         placeholder='Select Customer Type'
       />
     </div>

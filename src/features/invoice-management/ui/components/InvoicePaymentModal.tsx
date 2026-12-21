@@ -6,6 +6,7 @@
 import React from 'react';
 import Modal from '@/components/modal';
 import { Invoice } from '@/entities/invoice';
+import Dropdown from '@/components/dropdown';
 
 interface InvoicePaymentModalProps {
   isOpen: boolean;
@@ -133,13 +134,13 @@ export const InvoicePaymentModal: React.FC<InvoicePaymentModalProps> = ({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+          <label htmlFor='invoice-payment-method' className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
             Payment Method *
           </label>
-          <select
+          <Dropdown
+            id='invoice-payment-method'
             value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value)}
-            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
             required
           >
             <option value='Cash'>Cash</option>
@@ -147,7 +148,7 @@ export const InvoicePaymentModal: React.FC<InvoicePaymentModalProps> = ({
             <option value='Credit Card'>Credit Card</option>
             <option value='JazzCash'>JazzCash</option>
             <option value='EasyPaisa'>EasyPaisa</option>
-          </select>
+          </Dropdown>
         </div>
 
         <div className='flex justify-end gap-2 pt-3 sm:gap-3 sm:pt-4'>

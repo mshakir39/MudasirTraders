@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { InvoiceFilter } from '@/entities/invoice';
+import Dropdown from '@/components/dropdown';
 
 interface InvoiceFiltersProps {
   filter: InvoiceFilter;
@@ -33,13 +34,14 @@ export const InvoiceFilters: React.FC<InvoiceFiltersProps> = ({
       <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4'>
         {/* Customer Filter */}
         <div>
-          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+          <label htmlFor='invoice-customer-filter' className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
             Customer
           </label>
-          <select
+          <Dropdown
+            id='invoice-customer-filter'
+            aria-label='Customer filter'
             value={filter.customer || ''}
             onChange={(e) => handleFilterChange('customer', e.target.value)}
-            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
           >
             <option value=''>All Customers</option>
             {customerOptions.map((customer) => (
@@ -47,39 +49,41 @@ export const InvoiceFilters: React.FC<InvoiceFiltersProps> = ({
                 {customer}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </div>
 
         {/* Payment Status Filter */}
         <div>
-          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+          <label htmlFor='invoice-payment-status-filter' className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
             Payment Status
           </label>
-          <select
+          <Dropdown
+            id='invoice-payment-status-filter'
+            aria-label='Payment status filter'
             value={filter.paymentStatus || 'all'}
             onChange={(e) =>
               handleFilterChange('paymentStatus', e.target.value)
             }
-            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
           >
             <option value='all'>All Status</option>
             <option value='pending'>Pending</option>
             <option value='partial'>Partial</option>
             <option value='paid'>Paid</option>
-          </select>
+          </Dropdown>
         </div>
 
         {/* Payment Method Filter */}
         <div>
-          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+          <label htmlFor='invoice-payment-method-filter' className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
             Payment Method
           </label>
-          <select
+          <Dropdown
+            id='invoice-payment-method-filter'
+            aria-label='Payment method filter'
             value={filter.paymentMethod || ''}
             onChange={(e) =>
               handleFilterChange('paymentMethod', e.target.value)
             }
-            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
           >
             <option value=''>All Methods</option>
             {paymentMethodOptions.map((method) => (
@@ -87,27 +91,28 @@ export const InvoiceFilters: React.FC<InvoiceFiltersProps> = ({
                 {method}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </div>
 
         {/* Warranty Status Filter */}
         <div>
-          <label className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
+          <label htmlFor='invoice-warranty-status-filter' className='mb-1 block text-xs font-medium text-gray-700 sm:text-sm'>
             Warranty Status
           </label>
-          <select
+          <Dropdown
+            id='invoice-warranty-status-filter'
+            aria-label='Warranty status filter'
             value={filter.warrantyStatus || 'all'}
             onChange={(e) =>
               handleFilterChange('warrantyStatus', e.target.value)
             }
-            className='w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 sm:px-3 sm:py-2 sm:text-sm'
           >
             <option value='all'>All Warranties</option>
             <option value='active'>Active</option>
             <option value='expiring_soon'>Expiring Soon (≤ 30d)</option>
             <option value='expired'>Expired</option>
             <option value='none'>No Warranty</option>
-          </select>
+          </Dropdown>
         </div>
       </div>
     </div>

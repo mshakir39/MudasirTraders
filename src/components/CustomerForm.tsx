@@ -53,22 +53,21 @@ const CustomerForm: React.FC<CustomerFormProps> = ({
       {invoiceData?.customerType === 'Regular' && (
         <div
           onClick={(e) => {
-            e.preventDefault();
             e.stopPropagation();
           }}
           onMouseDown={(e) => {
-            e.preventDefault();
             e.stopPropagation();
           }}
         >
           <Dropdown
+            aria-label='Select regular customer'
             key={invoiceData.customerType}
             className='mt-2'
             options={customers.map((customer) => ({
               label: customer.customerName,
               value: customer.id.toString(),
             }))}
-            defaultValue={invoiceData.customerId?.toString() || ''}
+            value={invoiceData.customerId?.toString() || ''}
             onSelect={(option) => {
               const selectedCustomer = customers.find(
                 (c) => c.id.toString() === option.value

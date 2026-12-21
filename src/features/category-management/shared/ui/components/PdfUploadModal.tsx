@@ -1149,10 +1149,11 @@ const PdfUploadModal: React.FC<PdfUploadModalProps> = ({
               <div className='space-y-4'>
                 {/* Brand Selection */}
                 <div>
-                  <label className='mb-2 block text-sm font-medium text-gray-700'>
+                  <label htmlFor='pdf-upload-brand' className='mb-2 block text-sm font-medium text-gray-700'>
                     Select Brand *
                   </label>
                   <Dropdown
+                    id='pdf-upload-brand'
                     options={[...brands, { label: 'Other', value: 'other' }]}
                     onSelect={handleBrandSelect}
                     placeholder='Choose a brand for this data'

@@ -12,6 +12,7 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import SearchField from './SearchField';
 import Button from './button';
+import Dropdown from './dropdown';
 
 interface TableProps<TData> {
   data: TData[];
@@ -634,17 +635,19 @@ export const Table = <TData extends Record<string, any>>({
         (totalPages > 1 || (isServerPaginated && totalItems > 0)) && (
           <div className='mt-3 flex flex-col items-center gap-2 sm:mt-4 sm:flex-row sm:justify-between sm:gap-2'>
             <div className='flex items-center gap-2'>
-              <select
+              <Dropdown
+                aria-label='Rows per page'
+                variant='compact'
+                className='w-auto'
                 value={activePageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-                className='rounded border border-gray-200 px-2 py-1 text-xs sm:px-2 sm:py-1 sm:text-sm'
               >
                 {[5, 10, 20, 30, 50].map((size) => (
                   <option key={size} value={size}>
                     Show {size}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
               <span className='text-xs text-gray-600 sm:text-sm'>entries</span>
             </div>
 

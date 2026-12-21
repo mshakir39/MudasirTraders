@@ -116,13 +116,14 @@ const CustomerSection: React.FC<CustomerSectionProps> = ({
       {invoiceData?.customerType === 'Regular' && (
         <div>
           <Dropdown
+            aria-label='Select regular customer'
             key={invoiceData.customerType}
             className='mt-2'
             options={customers.map((customer) => ({
               label: customer.customerName,
               value: customer.id.toString(),
             }))}
-            defaultValue={invoiceData.customerId?.toString() || ''}
+            value={invoiceData.customerId?.toString() || ''}
             onSelect={(option) => {
               const selectedCustomer = customers.find(
                 (c) => c.id.toString() === option.value

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Modal from '@/components/modal';
 import { toast } from 'react-toastify';
+import Dropdown from '@/components/dropdown';
 
 interface Meetup {
   _id: string;
@@ -501,19 +502,21 @@ export default function MeetupsPage() {
                       </div>
                       <div className='absolute inset-0 bg-gradient-to-t from-black/50 to-transparent'></div>
                       <div className='absolute bottom-2 right-2 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100'>
-                        <select
+                        <Dropdown
+                          aria-label={`Image ${index + 1} position`}
+                          variant='overlay'
+                          className='w-auto'
                           value={preview.position}
                           onChange={(e) =>
                             handlePositionChange(index, e.target.value)
                           }
-                          className='rounded bg-black bg-opacity-75 px-2 py-1 text-xs text-white shadow-md'
                           onClick={(e) => e.stopPropagation()}
                         >
                           <option value='center'>Center</option>
                           <option value='top'>Top</option>
                           <option value='bottom'>Bottom</option>
                           <option value='contain'>Contain</option>
-                        </select>
+                        </Dropdown>
                       </div>
                       <div className='absolute bottom-2 left-2 rounded bg-black bg-opacity-50 px-2 py-1 text-xs text-white'>
                         {selectedFiles[index]?.name}

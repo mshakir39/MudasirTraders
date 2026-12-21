@@ -36,10 +36,11 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     <div className='space-y-4'>
       {/* Brand Selection */}
       <div>
-        <label className='mb-1 block text-sm font-medium text-gray-700'>
+        <label htmlFor='invoice-form-product-brand' className='mb-1 block text-sm font-medium text-gray-700'>
           Brand
         </label>
         <Dropdown
+          id='invoice-form-product-brand'
           options={brandOptions}
           value={selectedBrandOption || null}
           onSelect={(option) => onChange('brandName', option.value)}

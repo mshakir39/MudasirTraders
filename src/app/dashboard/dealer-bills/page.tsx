@@ -8,6 +8,7 @@ import { IDealerBill, IDealer } from '@/interfaces';
 import Modal from '@/components/modal';
 import Button from '@/components/button';
 import Input from '@/components/customInput';
+import Dropdown from '@/components/dropdown';
 
 interface AddBillModalProps {
   isOpen: boolean;
@@ -315,15 +316,15 @@ const AddBillModal: React.FC<AddBillModalProps> = ({
     >
       <form onSubmit={handleSubmit} className='space-y-4'>
         <div>
-          <label className='mb-2 block text-sm font-medium text-gray-700'>
+          <label htmlFor='dealer-bill-dealer' className='mb-2 block text-sm font-medium text-gray-700'>
             Select Dealer *
           </label>
-          <select
+          <Dropdown
+            id='dealer-bill-dealer'
             value={formData.dealerId}
             onChange={(e) =>
               setFormData({ ...formData, dealerId: e.target.value })
             }
-            className='w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500'
             required
           >
             <option value=''>Choose a dealer...</option>
@@ -333,7 +334,7 @@ const AddBillModal: React.FC<AddBillModalProps> = ({
                 {dealer.businessType ? `(${dealer.businessType})` : ''}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </div>
 
         <Input

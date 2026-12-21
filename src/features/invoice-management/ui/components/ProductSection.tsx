@@ -190,6 +190,7 @@ const ProductSection: React.FC<ProductSectionProps> = ({
         <div className='mb-4 mt-4 grid w-full grid-cols-2 gap-4'>
           <div className='w-full'>
             <Dropdown
+              aria-label={`Product ${accordionIndex + 1} brand`}
               className={'w-full'}
               options={brandOptions}
               onSelect={(option) => {

@@ -1,168 +1,99 @@
 import React, {
-  FunctionComponent,
+  ChangeEvent,
   ReactNode,
-  useEffect,
-  useState,
-  useRef,
+  SelectHTMLAttributes,
 } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 export interface DropdownOption {
   label: string;
-  value: any;
+  value: string | number;
   icon?: ReactNode;
 }
 
-interface DropdownProps {
-  className?: string;
+interface DropdownProps
+  extends Omit<
+    SelectHTMLAttributes<HTMLSelectElement>,
+    'value' | 'defaultValue' | 'onChange' | 'onSelect'
+  > {
+  options?: DropdownOption[];
   placeholder?: string;
-  options: DropdownOption[];
-  onSelect: (option: DropdownOption) => void;
-  name?: string;
-  defaultValue?: string;
-  disabled?: boolean;
-  required?: boolean;
-  value?: DropdownOption | null;
+  defaultValue?: string | number;
+  value?: DropdownOption | string | number | null;
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+  onSelect?: (option: DropdownOption) => void;
+  variant?: 'default' | 'compact' | 'overlay';
+  children?: ReactNode;
 }
 
-const DropdownComponent: FunctionComponent<DropdownProps> = ({
+const Dropdown: React.FC<DropdownProps> = ({
   options,
-  onSelect,
-  placeholder = 'Options',
-  name,
-  className,
+  placeholder,
   defaultValue,
-  disabled = false,
-  required = false,
   value,
+  onChange,
+  onSelect,
+  variant = 'default',
+  className = '',
+  children,
+  ...selectProps
 }) => {
-  const [selectedOption, setSelectedOption] = useState<DropdownOption | null>(
-    value ?? null
+  const resolvedValue =
+    value && typeof value === 'object' ? value.value : value;
+  const defaultOption = options?.find(
+    (option) =>
+      String(option.value) === String(defaultValue ?? '') ||
+      option.label === String(defaultValue ?? '')
   );
-  const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const resolvedDefaultValue =
+    defaultValue === undefined
+      ? undefined
+      : String(defaultOption?.value ?? defaultValue);
 
-  const handleSelectOption = (event: any, option: DropdownOption) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onSelect(option);
-    setSelectedOption(option);
-    setInputValue(option.label);
-    setIsOpen(false);
+  const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    onChange?.(event);
+    const selectedOption = options?.find(
+      (option) => String(option.value) === event.currentTarget.value
+    );
+    if (selectedOption) onSelect?.(selectedOption);
   };
 
-  useEffect(() => {
-    if (defaultValue) {
-      const option = options.find(
-        (opt) => opt.value === defaultValue || opt.label === defaultValue
-      );
-      if (option) {
-        setSelectedOption(option);
-        setInputValue(option.label);
-      } else {
-        setSelectedOption(null);
-        setInputValue(defaultValue);
-      }
-    } else {
-      setSelectedOption(null);
-      setInputValue('');
-    }
-  }, [defaultValue, options]);
-
-  // Handle changes to the value prop (controlled component)
-  useEffect(() => {
-    if (value) {
-      const option = options.find(
-        (opt) => opt.value === value.value || opt.label === value.label
-      );
-      if (option) {
-        setSelectedOption(option);
-        setInputValue(option.label);
-      }
-    } else {
-      setSelectedOption(null);
-      setInputValue('');
-    }
-  }, [value, options]);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+  const variantClasses = {
+    default:
+      'h-11 rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm hover:border-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-100',
+    compact:
+      'h-9 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 shadow-sm hover:border-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:text-sm',
+    overlay:
+      'h-8 rounded-lg border-white/20 bg-slate-950/75 px-3 py-1.5 text-xs text-white shadow-md hover:bg-slate-950/90 focus:border-white/50 focus:ring-2 focus:ring-white/40',
+  };
 
   return (
-    <div className='relative' ref={dropdownRef}>
-      <button
-        disabled={disabled}
-        className={`${disabled && 'pointer-events-none cursor-no-drop text-gray-400'} z-10 inline-flex w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium 
-            ${
-              selectedOption && selectedOption.label
-                ? 'text-black'
-                : 'text-gray-400 '
-            }
-         hover:bg-gray-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500`}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setIsOpen(!isOpen);
-        }}
+    <div className={`relative w-full ${className}`}>
+      <select
+        {...selectProps}
+        value={
+          resolvedValue === undefined ? undefined : String(resolvedValue ?? '')
+        }
+        defaultValue={
+          resolvedValue === undefined ? resolvedDefaultValue : undefined
+        }
+        onChange={handleChange}
+        className={`block w-full appearance-none border pr-10 font-medium outline-none transition duration-150 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 ${variantClasses[variant]}`}
       >
-        {selectedOption && selectedOption.label
-          ? selectedOption.label
-          : placeholder}
-      </button>
-
-      <input
-        type='text'
-        className='pointer-events-none absolute inset-0 z-0 h-full w-full opacity-0'
-        name={name}
-        value={inputValue}
-        required={required}
-        readOnly
+        {placeholder !== undefined && <option value=''>{placeholder}</option>}
+        {options?.map((option) => (
+          <option key={String(option.value)} value={String(option.value)}>
+            {option.label}
+          </option>
+        ))}
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden='true'
+        className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 ${variant === 'overlay' ? 'text-white/80' : 'text-slate-400'}`}
       />
-
-      {isOpen && (
-        <div className='absolute left-0 z-50 mt-1 max-h-[225px] w-full origin-top-right divide-y divide-gray-100 overflow-auto rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none'>
-          {options.length > 0 ? (
-            options.map((option, index) => (
-              <div key={index} className='relative'>
-                <button
-                  name={name}
-                  className='group flex w-full items-center rounded-md px-2 py-2 text-sm text-gray-900 hover:bg-blue-500 hover:text-white'
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    handleSelectOption(event, option);
-                    setIsOpen(false);
-                  }}
-                >
-                  {option.icon && <span className='mr-2'>{option.icon}</span>}
-                  <span className=''>{option.label}</span>
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className='group flex w-full items-center rounded-md px-2 py-2 text-sm text-gray-500'>
-              No options available
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };
 
-export default DropdownComponent;
-
-export const DropdownOption: FunctionComponent<DropdownOption> = () => null;
+export default Dropdown;

@@ -35,15 +35,15 @@ export const ProductBrandSelector: React.FC<ProductBrandSelectorProps> = ({
 
   return (
     <div>
-      <label className='mb-1 block text-sm font-medium text-gray-700'>
+      <label htmlFor='invoice-product-brand' className='mb-1 block text-sm font-medium text-gray-700'>
         Brand *
       </label>
       <Dropdown
+        id='invoice-product-brand'
         options={brandOptions}
         value={brandOptions.find((option) => option.value === brandName)}
-        defaultValue={brandName}
         onSelect={(option) => {
-          onBrandChange(option.value);
+          onBrandChange(String(option.value));
         }}
         placeholder='Select Brand'
         disabled={disabled}

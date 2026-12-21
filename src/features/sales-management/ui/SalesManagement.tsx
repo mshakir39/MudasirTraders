@@ -16,6 +16,7 @@ import { useSalesActions } from '@/features/sales-management/lib/useSalesActions
 import { SalesDataGrid } from '@/features/sales-management/shared/ui/components/SalesDataGrid';
 import ProductsDetailModal from '@/features/sales-management/shared/ui/components/ProductDetailModal';
 import { getDefaultSalesDateRange } from '@/lib/salesQuery';
+import Dropdown from '@/components/dropdown';
 
 interface SalesManagementProps {
   initialSales: Sale[];
@@ -212,18 +213,19 @@ export const SalesManagement: React.FC<SalesManagementProps> = ({
       <div className='mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
         <label className='flex items-center gap-2 text-sm text-secondary-700'>
           Customer
-          <select
+          <Dropdown
+            aria-label='Sales customer filter'
             value={selectedCustomer}
             disabled={loading}
             onChange={(e) => handleCustomerChange(e.target.value)}
-            className='min-w-[200px] rounded border border-secondary-300 px-2 py-1 text-sm'
+            className='min-w-[200px]'
           >
             {customerOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
 
         <button

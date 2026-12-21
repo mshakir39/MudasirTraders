@@ -9,6 +9,7 @@ import {
   SalesFilter,
 } from '@/entities/sale/model/types';
 import { SaleApi } from '@/entities/sale/api/saleApi';
+import Dropdown from '@/components/dropdown';
 
 interface SalesFiltersProps {
   filter: SalesFilter;
@@ -94,20 +95,21 @@ export const SalesFilters: React.FC<SalesFiltersProps> = ({
 
       {/* Customer Filter */}
       <div className='mb-4'>
-        <label className='mb-2 block text-sm font-medium text-secondary-700'>
+        <label htmlFor='sales-customer-filter' className='mb-2 block text-sm font-medium text-secondary-700'>
           Customer
         </label>
-        <select
+        <Dropdown
+          id='sales-customer-filter'
+          aria-label='Sales customer filter'
           value={filter.customer}
           onChange={(e) => handleCustomerChange(e.target.value)}
-          className='w-full rounded-md border border-secondary-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500'
         >
           {customerOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </Dropdown>
       </div>
 
       {/* Date Range Filter */}

@@ -23,6 +23,7 @@ import Modal from '@/components/modal';
 import Button from '@/components/button';
 import CreateClaimModal from '@/components/claims/CreateClaimModal';
 import ClaimReceiptModal from '@/components/claims/ClaimReceiptModal';
+import Dropdown from '@/components/dropdown';
 
 export default function ClaimsDashboard() {
   const [claims, setClaims] = useState<any[]>([]);
@@ -309,17 +310,19 @@ export default function ClaimsDashboard() {
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <span className="text-xs text-gray-500 font-medium">Status:</span>
-          <select
+          <Dropdown
+            aria-label='Claim status filter'
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs sm:text-sm rounded-lg border border-gray-300 px-3 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 w-full sm:w-auto"
+            className='w-full sm:w-auto'
+            variant='compact'
           >
             <option value="ALL">All Statuses</option>
             <option value="PENDING_DISPATCH">Pending Dispatch (In Shop)</option>
             <option value="SENT_TO_COMPANY">Sent to Company</option>
             <option value="RECEIVED_FROM_COMPANY">Received from Company (+1 Stock)</option>
             <option value="REJECTED">Rejected by Company</option>
-          </select>
+          </Dropdown>
         </div>
       </div>
 
