@@ -81,6 +81,12 @@ A comprehensive invoice management system built with modern web technologies, fe
 
 ## 🏗️ Architecture
 
+### Warranty card scanning
+
+Camera/upload scanning uses a self-hosted RapidOCR + ONNX Runtime service.
+See [OCR setup and deployment](services/ocr/README.md) for the required Python
+service and server-only environment variables.
+
 ### Frontend Stack
 
 - **React 18** - UI framework with hooks

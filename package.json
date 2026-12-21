@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "NODE_OPTIONS='--dns-result-order=ipv4first --no-network-family-autoselection' next dev",
+    "ocr:dev": "node --env-file=.env.local scripts/start-ocr.mjs",
     "dev:fixed": "node scripts/dev-fixed.js",
     "profit:overall": "node -r dotenv/config scripts/overall-profit.js",
     "audit:dashboard": "node -r dotenv/config scripts/audit-dashboard.js",
